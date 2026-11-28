@@ -1,35 +1,285 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1" />
-<title data-bind="siteTitle">The Vault</title>
-<meta name="description" content="A private catalog of on-chain pieces." />
-<link rel="preconnect" href="https://fonts.googleapis.com" />
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
-<link rel="stylesheet" href="style.css" />
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title data-bind="siteTitle">The Vault — On-Chain Collectibles on Ink</title>
+  <meta name="description" content="Curated on-chain collectibles deployed on Ink Mainnet. Direct, non-custodial minting with verifiable smart contracts." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
 </head>
 <body>
 
+  <!-- Top announcement / network bar -->
+  <div class="trust-banner">
+    <div class="wrap trust-banner-inner">
+      <span class="status-dot" aria-hidden="true"></span>
+      <span>Live on <strong>Ink Mainnet</strong> (Chain ID <code>57073</code>) · Non-custodial direct contract minting</span>
+    </div>
+  </div>
+
+  <!-- Sticky Header -->
   <header class="site-header">
-    <div class="wrap">
-      <a href="#/" class="wordmark" data-bind="siteTitle">The Vault</a>
-      <button id="connect-btn" class="btn-connect">Connect wallet</button>
+    <div class="wrap header-inner">
+      <a href="#/" class="wordmark">
+        <span class="wordmark-glyph" aria-hidden="true">◆</span>
+        <span data-bind="siteTitle">The Vault</span>
+      </a>
+
+      <nav class="main-nav" aria-label="Primary navigation">
+        <a href="#catalog" class="nav-link" data-scroll="catalog">Catalog</a>
+        <a href="#how-it-works" class="nav-link" data-scroll="how-it-works">How to Mint</a>
+        <a href="#security" class="nav-link" data-scroll="security">Security</a>
+        <a href="#contracts" class="nav-link" data-scroll="contracts">Contracts</a>
+        <a href="#faq" class="nav-link" data-scroll="faq">FAQ</a>
+        <a href="#help" class="nav-link" data-scroll="help">Help</a>
+      </nav>
+
+      <div class="header-actions">
+        <button id="connect-btn" class="btn-connect">Connect wallet</button>
+      </div>
     </div>
   </header>
 
-  <!-- ===== Catalog view ===== -->
+  <!-- ===== Catalog & Landing View ===== -->
   <main id="view-catalog" class="view">
-    <section class="intro wrap">
+
+    <!-- Hero -->
+    <section class="hero wrap">
+      <div class="hero-badge">
+        <span class="badge-pill">Verified Ink Collections</span>
+        <span class="badge-sub">EIP-6963 Native · Zero Platform Fees</span>
+      </div>
       <h1 data-bind="siteTitle">The Vault</h1>
-      <p class="tagline" data-bind="tagline">A private catalog of on-chain pieces.</p>
+      <p class="tagline" data-bind="tagline">Curated on-chain collectibles deployed on Ink Mainnet. Direct, non-custodial minting with verifiable smart contracts.</p>
+
+      <div class="hero-cta">
+        <a href="#catalog" class="btn-primary" data-scroll="catalog">Explore Collections</a>
+        <a href="#how-it-works" class="btn-secondary" data-scroll="how-it-works">How Minting Works</a>
+      </div>
+
+      <div class="trust-metrics" aria-label="Platform highlights">
+        <div class="metric-item">
+          <strong id="metric-count">8</strong>
+          <span>Curated Lots</span>
+        </div>
+        <div class="metric-item">
+          <strong>100%</strong>
+          <span>Direct On-Chain</span>
+        </div>
+        <div class="metric-item">
+          <strong>Chain 57073</strong>
+          <span>Ink Mainnet</span>
+        </div>
+        <div class="metric-item">
+          <strong>0 Approvals</strong>
+          <span>No Blind Signing</span>
+        </div>
+      </div>
     </section>
-    <section class="catalog wrap" id="catalog-grid"></section>
-    <p class="empty-note wrap" id="catalog-empty" style="display:none">Nothing in the catalog yet.</p>
+
+    <!-- Catalog -->
+    <section id="catalog" class="section wrap">
+      <div class="section-head">
+        <div>
+          <span class="eyebrow">Collection Catalog</span>
+          <h2>Select a Lot to Inspect &amp; Mint</h2>
+        </div>
+        <div class="catalog-controls">
+          <input id="catalog-search" type="search" class="search-input" placeholder="Search by name or symbol (e.g. FLS19)…" aria-label="Search collections" />
+        </div>
+      </div>
+
+      <div class="catalog" id="catalog-grid"></div>
+      <p class="empty-note" id="catalog-empty" style="display:none">No collections match your search.</p>
+    </section>
+
+    <!-- How It Works -->
+    <section id="how-it-works" class="section wrap">
+      <div class="section-head">
+        <div>
+          <span class="eyebrow">Step-by-Step Guide</span>
+          <h2>How Minting Works</h2>
+          <p class="section-sub">Every mint executes a clean, transparent transaction directly from your wallet to the collection's smart contract.</p>
+        </div>
+      </div>
+
+      <div class="steps-grid">
+        <article class="step-card">
+          <span class="step-num">01</span>
+          <h3>Connect Browser Wallet</h3>
+          <p>Click <strong>Connect wallet</strong> to choose any EIP-6963 compatible extension such as MetaMask, Rabby, or Coinbase Wallet.</p>
+        </article>
+        <article class="step-card">
+          <span class="step-num">02</span>
+          <h3>Switch to Ink Mainnet</h3>
+          <p>When you click Mint, the app automatically prompts your wallet to switch to or add <strong>Ink (Chain ID 57073)</strong>.</p>
+        </article>
+        <article class="step-card">
+          <span class="step-num">03</span>
+          <h3>Verify &amp; Confirm Mint</h3>
+          <p>Review the standard <code>mint()</code> call in your wallet popup. Only network gas in ETH on Ink is required—no hidden platform fees.</p>
+        </article>
+        <article class="step-card">
+          <span class="step-num">04</span>
+          <h3>Instant On-Chain Receipt</h3>
+          <p>Once confirmed, your collectible arrives directly in your wallet with a permanent transaction link on <strong>Ink Explorer</strong>.</p>
+        </article>
+      </div>
+    </section>
+
+    <!-- Trust & Security -->
+    <section id="security" class="section wrap">
+      <div class="section-head">
+        <div>
+          <span class="eyebrow">Trust &amp; Transparency</span>
+          <h2>Built for Verifiable Security</h2>
+          <p class="section-sub">We follow strict Web3 safety principles so you always know exactly what you are signing.</p>
+        </div>
+      </div>
+
+      <div class="security-grid">
+        <div class="security-card">
+          <div class="security-icon" aria-hidden="true">◈</div>
+          <h3>Non-Custodial Execution</h3>
+          <p>We never hold your keys or funds. Every transaction is signed locally in your browser wallet and sent straight to the blockchain.</p>
+        </div>
+        <div class="security-card">
+          <div class="security-icon" aria-hidden="true">❖</div>
+          <h3>No Token Approvals</h3>
+          <p>Minting only calls the contract's native <code>mint()</code> selector (<code>0x1249c58b</code>). You will never be asked for <code>setApprovalForAll</code> or ERC-20 spending caps.</p>
+        </div>
+        <div class="security-card">
+          <div class="security-icon" aria-hidden="true">⌘</div>
+          <h3>Open Contract Provenance</h3>
+          <p>Every lot displays its full smart contract address and links directly to the official Ink block explorer before you ever sign.</p>
+        </div>
+        <div class="security-card">
+          <div class="security-icon" aria-hidden="true">✦</div>
+          <h3>Zero Tracking &amp; Bloat</h3>
+          <p>Lightweight static architecture with zero third-party analytics, no invasive popups, and pure standard EIP-6963 wallet discovery.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Verified Contracts Directory -->
+    <section id="contracts" class="section wrap">
+      <div class="section-head">
+        <div>
+          <span class="eyebrow">On-Chain Registry</span>
+          <h2>Verified Contract Directory</h2>
+          <p class="section-sub">Cross-check any collection's contract address on Ink Mainnet before minting.</p>
+        </div>
+      </div>
+
+      <div class="contracts-table-wrap">
+        <table class="contracts-table">
+          <thead>
+            <tr>
+              <th>Lot</th>
+              <th>Collection</th>
+              <th>Symbol</th>
+              <th>Network</th>
+              <th>Contract Address</th>
+              <th>Explorer</th>
+            </tr>
+          </thead>
+          <tbody id="contracts-tbody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- FAQ -->
+    <section id="faq" class="section wrap">
+      <div class="section-head">
+        <div>
+          <span class="eyebrow">Frequently Asked Questions</span>
+          <h2>Everything You Need to Know</h2>
+        </div>
+      </div>
+
+      <div class="faq-list" id="faq-list">
+        <details class="faq-item" open>
+          <summary>Which wallets are supported?</summary>
+          <p>Any modern EVM browser wallet that supports EIP-6963 or standard injected providers works seamlessly—including <strong>Rabby</strong>, <strong>MetaMask</strong>, <strong>Coinbase Wallet</strong>, <strong>Phantom (EVM)</strong>, and <strong>Brave Wallet</strong>.</p>
+        </details>
+        <details class="faq-item">
+          <summary>What network are these collectibles minted on?</summary>
+          <p>All collections in The Vault are deployed on <strong>Ink Mainnet</strong> (Chain ID <code>57073</code>), an Ethereum Layer-2 network. You will need a small amount of ETH on Ink to cover network gas fees.</p>
+        </details>
+        <details class="faq-item">
+          <summary>How do I verify a contract is legitimate before minting?</summary>
+          <p>Every collection page and the Verified Contract Directory above lists the exact contract address with a direct link to <code>explorer.inkonchain.com</code>. When your wallet pops up, confirm the destination address matches.</p>
+        </details>
+        <details class="faq-item">
+          <summary>Why does the wallet ask to add or switch networks?</summary>
+          <p>If your wallet is currently on Ethereum Mainnet or another L2, our app sends a standard <code>wallet_switchEthereumChain</code> (or <code>wallet_addEthereumChain</code>) request so your transaction is routed to Ink Mainnet.</p>
+        </details>
+        <details class="faq-item">
+          <summary>Does this site ask for token approvals or seed phrases?</summary>
+          <p><strong>Never.</strong> We will never ask for your recovery phrase, private key, or token spending approvals. Minting only executes a direct <code>mint()</code> transaction.</p>
+        </details>
+        <details class="faq-item">
+          <summary>Where can I view my minted NFT afterward?</summary>
+          <p>Immediately after submitting, a direct link to your transaction on <strong>Ink Explorer</strong> appears below the Mint button. Your NFT will also appear in any wallet or Ink-compatible marketplace indexing your address.</p>
+        </details>
+      </div>
+    </section>
+
+    <!-- Help & Network Setup -->
+    <section id="help" class="section wrap">
+      <div class="section-head">
+        <div>
+          <span class="eyebrow">Help &amp; Support Center</span>
+          <h2>Network Setup &amp; Troubleshooting</h2>
+          <p class="section-sub">Need to add Ink Mainnet manually or troubleshoot a wallet prompt? Use the verified RPC details below.</p>
+        </div>
+      </div>
+
+      <div class="help-grid">
+        <div class="help-card">
+          <h3>Ink Mainnet RPC Parameters</h3>
+          <div class="rpc-list">
+            <div class="rpc-row">
+              <span>Network Name</span>
+              <div class="rpc-val"><code>Ink</code> <button type="button" class="btn-copy" data-copy="Ink">Copy</button></div>
+            </div>
+            <div class="rpc-row">
+              <span>RPC URL</span>
+              <div class="rpc-val"><code>https://rpc-gel.inkonchain.com</code> <button type="button" class="btn-copy" data-copy="https://rpc-gel.inkonchain.com">Copy</button></div>
+            </div>
+            <div class="rpc-row">
+              <span>Chain ID</span>
+              <div class="rpc-val"><code>57073</code> <button type="button" class="btn-copy" data-copy="57073">Copy</button></div>
+            </div>
+            <div class="rpc-row">
+              <span>Currency Symbol</span>
+              <div class="rpc-val"><code>ETH</code></div>
+            </div>
+            <div class="rpc-row">
+              <span>Block Explorer</span>
+              <div class="rpc-val"><a href="https://explorer.inkonchain.com" target="_blank" rel="noopener">explorer.inkonchain.com ↗</a></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="help-card">
+          <h3>Quick Troubleshooting</h3>
+          <ul class="help-tips">
+            <li><strong>Wallet not detected?</strong> Ensure your browser extension is unlocked and refresh the page so EIP-6963 can discover it.</li>
+            <li><strong>Multiple wallets installed?</strong> Click <em>Connect wallet</em> and pick your preferred wallet from the selector modal.</li>
+            <li><strong>Insufficient funds for gas?</strong> Make sure you have bridged a small amount of ETH to Ink Mainnet (Chain 57073).</li>
+            <li><strong>Transaction rejected?</strong> You can safely retry anytime—no funds are deducted when a signature is declined.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
   </main>
 
-  <!-- ===== Piece / mint view ===== -->
+  <!-- ===== Piece / Mint Detail View ===== -->
   <main id="view-piece" class="view" style="display:none">
     <section class="piece wrap">
       <a href="#/" class="back-link">← Back to the catalog</a>
@@ -43,9 +293,37 @@
           <p class="piece-meta" id="piece-meta"></p>
           <p class="piece-desc" id="piece-desc"></p>
 
+          <!-- On-chain provenance box -->
+          <div class="provenance-card">
+            <div class="provenance-header">
+              <span>On-Chain Verification</span>
+              <span class="verified-tag">Ink Mainnet</span>
+            </div>
+            <div class="provenance-row">
+              <span class="prov-label">Contract</span>
+              <div class="prov-value">
+                <code id="piece-address"></code>
+                <button type="button" id="piece-copy-btn" class="btn-copy">Copy</button>
+              </div>
+            </div>
+            <div class="provenance-row">
+              <span class="prov-label">Chain ID</span>
+              <span class="prov-value" id="piece-chain"></span>
+            </div>
+            <div class="provenance-row">
+              <span class="prov-label">Method</span>
+              <span class="prov-value"><code id="piece-method">mint() · 0x1249c58b</code></span>
+            </div>
+            <div class="provenance-row">
+              <span class="prov-label">Explorer</span>
+              <a id="piece-explorer-link" href="#" target="_blank" rel="noopener" class="prov-link">View contract on Ink Explorer ↗</a>
+            </div>
+          </div>
+
           <div class="mint-box">
-            <button id="mint-connect-btn" class="btn-primary">Connect wallet</button>
-            <button id="mint-action-btn" class="btn-primary" style="display:none">Mint</button>
+            <button id="mint-connect-btn" class="btn-primary">Connect wallet to mint</button>
+            <button id="mint-action-btn" class="btn-primary" style="display:none">Mint Collectible</button>
+            <p class="mint-hint">Non-custodial transaction · Only Ink network gas applies.</p>
             <p class="mint-status" id="mint-status"></p>
           </div>
         </div>
@@ -53,11 +331,46 @@
     </section>
   </main>
 
+  <!-- Footer -->
   <footer class="site-footer">
-    <div class="wrap">
-      <span id="footer-note">Connect a browser wallet (MetaMask, Rabby, or similar) to mint.</span>
+    <div class="wrap footer-grid">
+      <div class="footer-brand">
+        <a href="#/" class="wordmark">
+          <span class="wordmark-glyph" aria-hidden="true">◆</span>
+          <span data-bind="siteTitle">The Vault</span>
+        </a>
+        <p>Curated on-chain collectibles on Ink Mainnet. Direct wallet-to-contract minting with full transparency and zero intermediaries.</p>
+      </div>
+
+      <div class="footer-col">
+        <h4>Explore</h4>
+        <a href="#catalog" data-scroll="catalog">Catalog</a>
+        <a href="#how-it-works" data-scroll="how-it-works">How to Mint</a>
+        <a href="#contracts" data-scroll="contracts">Verified Contracts</a>
+      </div>
+
+      <div class="footer-col">
+        <h4>Trust &amp; Help</h4>
+        <a href="#security" data-scroll="security">Security Model</a>
+        <a href="#faq" data-scroll="faq">FAQ</a>
+        <a href="#help" data-scroll="help">Network &amp; Help</a>
+      </div>
+
+      <div class="footer-col">
+        <h4>Network</h4>
+        <span>Ink Mainnet (57073)</span>
+        <a href="https://explorer.inkonchain.com" target="_blank" rel="noopener">Ink Block Explorer ↗</a>
+        <span>EIP-6963 Wallet Standard</span>
+      </div>
+    </div>
+
+    <div class="wrap footer-bottom">
+      <span>Connect MetaMask, Rabby, or any EVM browser wallet to mint directly on-chain.</span>
+      <span>Always verify contract addresses on Ink Explorer before signing.</span>
     </div>
   </footer>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
   <script src="app.js"></script>
 </body>
