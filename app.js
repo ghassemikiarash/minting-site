@@ -41,6 +41,82 @@ function shortAddress(addr) {
   return addr ? `${addr.slice(0, 6)}…${addr.slice(-4)}` : '';
 }
 
+// ---------- 48h Mint Window & Browser Mint Memory ----------
+const MINT_WINDOW_MS = 48 * 60 * 60 * 1000;
+const STORAGE_WINDOWS_KEY = 'vault_mint_windows_v1';
+const STORAGE_MINTED_KEY = 'vault_minted_lots_v1';
+
+function readStorageJson(key) {
+  try {
+    return JSON.parse(localStorage.getItem(key) || '{}') || {};
+  } catch {
+    return {};
+  }
+}
+function writeStorageJson(key, obj) {
+  try {
+    localStorage.setItem(key, JSON.stringify(obj));
+  } catch {
+    // ignore quota/private-mode errors
+  }
+}
+
+function getEntryDeadline(entry) {
+  if (entry.mintEnd) return new Date(entry.mintEnd).getTime();
+  if (entry.mintStart) return new Date(entry.mintStart).getTime() + MINT_WINDOW_MS;
+  const windows = readStorageJson(STORAGE_WINDOWS_KEY);
+  if (!windows[entry.contractId]) {
+    windows[entry.contractId] = Date.now() + MINT_WINDOW_MS;
+    writeStorageJson(STORAGE_WINDOWS_KEY, windows);
+  }
+  return windows[entry.contractId];
+}
+
+function getRemainingMs(entry) {
+  return Math.max(0, getEntryDeadline(entry) - Date.now());
+}
+
+function isWindowExpired(entry) {
+  return getRemainingMs(entry) <= 0;
+}
+
+function formatRemaining(ms) {
+  if (ms <= 0) return 'Mint Closed';
+  const totalSec = Math.floor(ms / 1000);
+  const hours = Math.floor(totalSec / 3600);
+  const mins = Math.floor((totalSec % 3600) / 60);
+  if (hours >= 1) return `${hours}h ${String(mins).padStart(2, '0')}m left`;
+  const secs = totalSec % 60;
+  return `${mins}m ${String(secs).padStart(2, '0')}s left`;
+}
+
+function getMintedRecord(entry) {
+  const minted = readStorageJson(STORAGE_MINTED_KEY);
+  const rec = minted[entry.contractId];
+  if (!rec) return null;
+  const deadline = rec.expiresAt || getEntryDeadline(entry);
+  if (Date.now() >= deadline) {
+    delete minted[entry.contractId];
+    writeStorageJson(STORAGE_MINTED_KEY, minted);
+    return null;
+  }
+  return rec;
+}
+
+function isMintedHidden(entry) {
+  return !!getMintedRecord(entry);
+}
+
+function markMinted(entry, txHash) {
+  const minted = readStorageJson(STORAGE_MINTED_KEY);
+  minted[entry.contractId] = {
+    mintedAt: Date.now(),
+    expiresAt: getEntryDeadline(entry),
+    txHash: txHash || ''
+  };
+  writeStorageJson(STORAGE_MINTED_KEY, minted);
+}
+
 // ---------- Data ----------
 let SITE_DATA = null;
 async function loadData() {
@@ -110,6 +186,42 @@ async function connectWallet() {
   return activeAccount;
 }
 
+let currentPieceEntry = null;
+
+function syncMintButtonState(entry) {
+  const mintConnectBtn = document.getElementById('mint-connect-btn');
+  const mintActionBtn = document.getElementById('mint-action-btn');
+  if (!mintConnectBtn || !mintActionBtn) return;
+
+  const minted = entry && isMintedHidden(entry);
+  const expired = entry && isWindowExpired(entry);
+
+  if (minted) {
+    mintConnectBtn.style.display = 'none';
+    mintActionBtn.style.display = 'inline-flex';
+    mintActionBtn.disabled = true;
+    mintActionBtn.textContent = 'Minted ✓';
+    return;
+  }
+  if (expired) {
+    mintConnectBtn.style.display = 'none';
+    mintActionBtn.style.display = 'inline-flex';
+    mintActionBtn.disabled = true;
+    mintActionBtn.textContent = 'Minting Closed (48h Ended)';
+    return;
+  }
+
+  mintActionBtn.disabled = false;
+  mintActionBtn.textContent = 'Mint Collectible';
+  if (activeAccount) {
+    mintConnectBtn.style.display = 'none';
+    mintActionBtn.style.display = 'inline-flex';
+  } else {
+    mintConnectBtn.style.display = 'inline-flex';
+    mintActionBtn.style.display = 'none';
+  }
+}
+
 function updateConnectButtons() {
   const label = activeAccount ? shortAddress(activeAccount) : 'Connect wallet';
   const connectBtn = document.getElementById('connect-btn');
@@ -117,17 +229,7 @@ function updateConnectButtons() {
     connectBtn.textContent = label;
     connectBtn.classList.toggle('connected', !!activeAccount);
   }
-  const mintConnectBtn = document.getElementById('mint-connect-btn');
-  const mintActionBtn = document.getElementById('mint-action-btn');
-  if (mintConnectBtn && mintActionBtn) {
-    if (activeAccount) {
-      mintConnectBtn.style.display = 'none';
-      mintActionBtn.style.display = 'inline-flex';
-    } else {
-      mintConnectBtn.style.display = 'inline-flex';
-      mintActionBtn.style.display = 'none';
-    }
-  }
+  syncMintButtonState(currentPieceEntry);
 }
 
 document.getElementById('connect-btn').addEventListener('click', () => connectWallet());
@@ -162,6 +264,10 @@ async function ensureChain(entry) {
 async function mint(entry) {
   const statusEl = document.getElementById('mint-status');
   const actionBtn = document.getElementById('mint-action-btn');
+  if (isMintedHidden(entry) || isWindowExpired(entry)) {
+    syncMintButtonState(entry);
+    return;
+  }
   statusEl.className = 'mint-status';
   statusEl.textContent = '';
   actionBtn.disabled = true;
@@ -176,15 +282,16 @@ async function mint(entry) {
       method: 'eth_sendTransaction',
       params: [{ from: activeAccount, to: entry.address, data }]
     });
+    markMinted(entry, txHash);
     statusEl.className = 'mint-status success';
     statusEl.innerHTML = entry.explorerUrl
-      ? `Submitted — <a href="${entry.explorerUrl}/tx/${txHash}" target="_blank" rel="noopener">view transaction on Ink Explorer ↗</a>`
+      ? `Submitted — <a href="${entry.explorerUrl}/tx/${txHash}" target="_blank" rel="noopener">view transaction on Ink Explorer ↗</a> (hidden from catalog for this 48h window)`
       : `Submitted — ${txHash}`;
   } catch (err) {
     statusEl.className = 'mint-status error';
     statusEl.textContent = err?.message || 'Something went wrong sending that transaction.';
   } finally {
-    actionBtn.disabled = false;
+    syncMintButtonState(entry);
   }
 }
 
@@ -207,6 +314,8 @@ function renderCatalogCards(entries) {
 
   entries.forEach((entry) => {
     const idx = SITE_DATA.entries.indexOf(entry);
+    const remMs = getRemainingMs(entry);
+    const expired = remMs <= 0;
     const a = document.createElement('a');
     a.href = `#/piece/${entry.contractId}`;
     a.className = 'catalog-card';
@@ -219,8 +328,8 @@ function renderCatalogCards(entries) {
       <span class="card-title">${entry.title}</span>
       <span class="card-desc">${entry.description || 'Verified on-chain collectible on Ink Mainnet.'}</span>
       <div class="card-footer">
-        <span>${entry.kind === 'nft' ? 'Collectible' : 'Token'} · ${entry.networkName}</span>
-        <span class="card-cta">Inspect &amp; Mint →</span>
+        <span class="window-pill ${expired ? 'ended' : ''}" data-window-id="${entry.contractId}">${formatRemaining(remMs)}</span>
+        <span class="card-cta">${expired ? 'View Lot →' : 'Inspect &amp; Mint →'}</span>
       </div>
     `;
     grid.appendChild(a);
@@ -249,16 +358,28 @@ function renderContractsTable() {
 }
 
 function renderCatalog() {
+  currentPieceEntry = null;
   document.getElementById('view-catalog').style.display = '';
   document.getElementById('view-piece').style.display = 'none';
+  const visibleEntries = SITE_DATA.entries.filter((e) => !isMintedHidden(e));
+  const metricCount = document.getElementById('metric-count');
+  if (metricCount) metricCount.textContent = String(visibleEntries.length);
+
   const query = (document.getElementById('catalog-search')?.value || '').trim().toLowerCase();
   const filtered = query
-    ? SITE_DATA.entries.filter((e) =>
+    ? visibleEntries.filter((e) =>
         e.title.toLowerCase().includes(query) ||
         e.symbol.toLowerCase().includes(query) ||
         (e.description || '').toLowerCase().includes(query)
       )
-    : SITE_DATA.entries;
+    : visibleEntries;
+
+  const emptyNote = document.getElementById('catalog-empty');
+  if (emptyNote) {
+    emptyNote.textContent = visibleEntries.length === 0
+      ? 'All collections have been minted for the current 48-hour window.'
+      : 'No collections match your search.';
+  }
   renderCatalogCards(filtered);
   renderContractsTable();
 }
@@ -266,6 +387,7 @@ function renderCatalog() {
 function renderPiece(contractId) {
   const entry = SITE_DATA.entries.find((e) => e.contractId === contractId);
   if (!entry) { location.hash = '#/'; return; }
+  currentPieceEntry = entry;
   document.getElementById('view-catalog').style.display = 'none';
   document.getElementById('view-piece').style.display = '';
   window.scrollTo({ top: 0, behavior: 'instant' });
@@ -286,15 +408,44 @@ function renderPiece(contractId) {
   document.getElementById('piece-chain').textContent = `${entry.networkName} (${entry.chainId})`;
   document.getElementById('piece-method').textContent =
     entry.kind === 'nft' ? `mint() · ${NFT_MINT_SELECTOR}` : `mint(uint256) · ${TOKEN_MINT_SELECTOR}`;
+  const pieceWindowEl = document.getElementById('piece-window');
+  if (pieceWindowEl) pieceWindowEl.textContent = formatRemaining(getRemainingMs(entry));
   document.getElementById('piece-explorer-link').href = `${entry.explorerUrl}/address/${entry.address}`;
 
   const statusEl = document.getElementById('mint-status');
-  statusEl.textContent = '';
-  statusEl.className = 'mint-status';
+  const mintedRec = getMintedRecord(entry);
+  if (mintedRec) {
+    statusEl.className = 'mint-status success';
+    statusEl.innerHTML = mintedRec.txHash && entry.explorerUrl
+      ? `Already minted — <a href="${entry.explorerUrl}/tx/${mintedRec.txHash}" target="_blank" rel="noopener">view transaction on Ink Explorer ↗</a>`
+      : 'Already minted in this browser during the 48-hour window.';
+  } else if (isWindowExpired(entry)) {
+    statusEl.className = 'mint-status error';
+    statusEl.textContent = 'The 48-hour minting window for this collection has ended.';
+  } else {
+    statusEl.textContent = '';
+    statusEl.className = 'mint-status';
+  }
 
   updateConnectButtons();
   document.getElementById('mint-action-btn').onclick = () => mint(entry);
 }
+
+setInterval(() => {
+  if (!SITE_DATA) return;
+  document.querySelectorAll('[data-window-id]').forEach((el) => {
+    const entry = SITE_DATA.entries.find((e) => e.contractId === el.dataset.windowId);
+    if (!entry) return;
+    const remMs = getRemainingMs(entry);
+    el.textContent = formatRemaining(remMs);
+    el.classList.toggle('ended', remMs <= 0);
+  });
+  if (currentPieceEntry) {
+    const pieceWindowEl = document.getElementById('piece-window');
+    if (pieceWindowEl) pieceWindowEl.textContent = formatRemaining(getRemainingMs(currentPieceEntry));
+    syncMintButtonState(currentPieceEntry);
+  }
+}, 15000);
 
 // ---------- Search, Copy & Smooth Section Navigation ----------
 document.getElementById('catalog-search')?.addEventListener('input', () => {

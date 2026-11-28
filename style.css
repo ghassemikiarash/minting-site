@@ -767,6 +767,29 @@ code {
   color: var(--brass-bright);
 }
 
+/* ---------- 48h Window & Disabled Mint States ---------- */
+.window-pill {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--brass-bright);
+  background: rgba(212, 168, 83, 0.12);
+  border: 1px solid rgba(212, 168, 83, 0.28);
+  padding: 2px 8px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+.window-pill.ended {
+  color: var(--cream-dim);
+  background: rgba(255, 255, 255, 0.05);
+  border-color: var(--line);
+}
+.btn-primary:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  filter: grayscale(0.4);
+  transform: none;
+}
+
 /* ---------- Responsive ---------- */
 @media (max-width: 860px) {
   .main-nav { display: none; }
