@@ -312,13 +312,14 @@ function renderCatalogCards(entries) {
   grid.innerHTML = '';
   emptyNote.style.display = entries.length ? 'none' : '';
 
-  entries.forEach((entry) => {
+  entries.forEach((entry, cardIdx) => {
     const idx = SITE_DATA.entries.indexOf(entry);
     const remMs = getRemainingMs(entry);
     const expired = remMs <= 0;
     const a = document.createElement('a');
     a.href = `#/piece/${entry.contractId}`;
     a.className = 'catalog-card';
+    a.style.setProperty('--stagger', String(cardIdx));
     a.innerHTML = `
       <div class="card-top">
         <span class="lot-number">Lot ${String(idx + 1).padStart(3, '0')}</span>
@@ -477,4 +478,25 @@ document.addEventListener('click', (e) => {
 
 window.addEventListener('hashchange', render);
 
-loadData().then(render);
+function initScrollReveal() {
+  const targets = document.querySelectorAll('.section, .step-card, .security-card, .faq-item, .help-card');
+  if (!('IntersectionObserver' in window)) return;
+  const io = new IntersectionObserver((entries) => {
+    entries.forEach((item) => {
+      if (item.isIntersecting) {
+        item.target.classList.add('reveal-visible');
+        io.unobserve(item.target);
+      }
+    });
+  }, { threshold: 0.08, rootMargin: '0px 0px -30px 0px' });
+
+  targets.forEach((el) => {
+    el.classList.add('reveal');
+    io.observe(el);
+  });
+}
+
+loadData().then(() => {
+  render();
+  initScrollReveal();
+});
