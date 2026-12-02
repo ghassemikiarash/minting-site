@@ -117,8 +117,141 @@ function markMinted(entry, txHash) {
   writeStorageJson(STORAGE_MINTED_KEY, minted);
 }
 
-// ---------- Data ----------
+// ---------- Networks & Data ----------
+const NETWORK_PRESETS = [
+  {
+    chainId: 57073,
+    key: '57073',
+    label: 'Ink',
+    fullName: 'Ink Mainnet',
+    rpcUrl: 'https://rpc-gel.inkonchain.com',
+    currencySymbol: 'ETH',
+    explorerUrl: 'https://explorer.inkonchain.com'
+  },
+  {
+    chainId: 8453,
+    key: '8453',
+    label: 'Base',
+    fullName: 'Base Mainnet',
+    rpcUrl: 'https://mainnet.base.org',
+    currencySymbol: 'ETH',
+    explorerUrl: 'https://basescan.org'
+  },
+  {
+    chainId: 46630,
+    key: '46630',
+    label: 'Robinhood',
+    fullName: 'Robinhood Chain Testnet',
+    rpcUrl: 'https://rpc.testnet.chain.robinhood.com',
+    currencySymbol: 'ETH',
+    explorerUrl: 'https://explorer.testnet.chain.robinhood.com'
+  }
+];
+
 let SITE_DATA = null;
+let selectedNetwork = 'all';
+let selectedRpcChain = '57073';
+
+function getAvailableNetworks() {
+  const map = new Map();
+  NETWORK_PRESETS.forEach((net) => map.set(String(net.chainId), { ...net }));
+  if (SITE_DATA?.entries) {
+    SITE_DATA.entries.forEach((e) => {
+      const k = String(e.chainId);
+      if (!map.has(k)) {
+        map.set(k, {
+          chainId: e.chainId,
+          key: k,
+          label: e.networkName || `Chain ${k}`,
+          fullName: e.networkName || `Chain ${k}`,
+          rpcUrl: e.rpcUrl || '',
+          currencySymbol: e.currencySymbol || 'ETH',
+          explorerUrl: e.explorerUrl || ''
+        });
+      }
+    });
+  }
+  return Array.from(map.values());
+}
+
+function renderNetworkControls() {
+  const networks = getAvailableNetworks();
+  const select = document.getElementById('header-network-select');
+  if (select) {
+    select.innerHTML = `<option value="all">All Networks</option>` +
+      networks.map((n) => `<option value="${n.key}">${n.fullName}</option>`).join('');
+    select.value = selectedNetwork;
+    select.onchange = (e) => setSelectedNetwork(e.target.value, true);
+  }
+
+  const pills = document.getElementById('network-pills');
+  if (pills) {
+    pills.innerHTML =
+      `<button type="button" class="network-pill ${selectedNetwork === 'all' ? 'active' : ''}" data-net="all">All</button>` +
+      networks.map((n) =>
+        `<button type="button" class="network-pill ${selectedNetwork === n.key ? 'active' : ''}" data-net="${n.key}">${n.label}</button>`
+      ).join('');
+    pills.querySelectorAll('.network-pill').forEach((btn) => {
+      btn.onclick = () => setSelectedNetwork(btn.dataset.net, false);
+    });
+  }
+
+  const rpcTabs = document.getElementById('rpc-tabs');
+  if (rpcTabs) {
+    rpcTabs.innerHTML = networks.map((n) =>
+      `<button type="button" class="rpc-tab ${selectedRpcChain === n.key ? 'active' : ''}" data-rpc-net="${n.key}">${n.label}</button>`
+    ).join('');
+    rpcTabs.querySelectorAll('.rpc-tab').forEach((btn) => {
+      btn.onclick = () => {
+        selectedRpcChain = btn.dataset.rpcNet;
+        renderNetworkControls();
+      };
+    });
+  }
+  renderRpcDetails(selectedRpcChain);
+}
+
+function renderRpcDetails(chainKey) {
+  const net = getAvailableNetworks().find((n) => n.key === String(chainKey)) || NETWORK_PRESETS[0];
+  const titleEl = document.getElementById('rpc-title');
+  const nameEl = document.getElementById('rpc-name');
+  const urlEl = document.getElementById('rpc-url');
+  const chainEl = document.getElementById('rpc-chain');
+  const symEl = document.getElementById('rpc-symbol');
+  const expEl = document.getElementById('rpc-explorer');
+  if (!titleEl || !net) return;
+
+  titleEl.textContent = `${net.fullName} RPC Parameters`;
+  nameEl.textContent = net.fullName;
+  document.getElementById('rpc-copy-name').dataset.copy = net.fullName;
+  urlEl.textContent = net.rpcUrl;
+  document.getElementById('rpc-copy-url').dataset.copy = net.rpcUrl;
+  chainEl.textContent = String(net.chainId);
+  document.getElementById('rpc-copy-chain').dataset.copy = String(net.chainId);
+  symEl.textContent = net.currencySymbol || 'ETH';
+  if (expEl && net.explorerUrl) {
+    expEl.href = net.explorerUrl;
+    expEl.textContent = `${net.explorerUrl.replace(/^https?:\/\//, '')} ↗`;
+  }
+}
+
+function setSelectedNetwork(chainKey, scrollToCatalog) {
+  selectedNetwork = chainKey || 'all';
+  if (selectedNetwork !== 'all') selectedRpcChain = selectedNetwork;
+  renderNetworkControls();
+  if (location.hash.startsWith('#/piece/')) {
+    location.hash = '#/';
+  } else {
+    renderCatalog();
+  }
+  if (scrollToCatalog) {
+    setTimeout(() => {
+      const el = document.getElementById('catalog');
+      if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 40);
+  }
+}
+
 async function loadData() {
   const res = await fetch('data.json', { cache: 'no-store' });
   SITE_DATA = await res.json();
@@ -128,9 +261,10 @@ async function loadData() {
   document.querySelectorAll('[data-bind="tagline"]').forEach((el) => {
     el.textContent = SITE_DATA.settings.tagline;
   });
-  document.title = `${SITE_DATA.settings.siteTitle} — On-Chain Collectibles on Ink`;
+  document.title = `${SITE_DATA.settings.siteTitle} — Multi-Chain On-Chain Collectibles`;
   const metricCount = document.getElementById('metric-count');
   if (metricCount) metricCount.textContent = String(SITE_DATA.entries.length);
+  renderNetworkControls();
 }
 
 // ---------- EIP-6963 multi-wallet discovery ----------
@@ -285,7 +419,7 @@ async function mint(entry) {
     markMinted(entry, txHash);
     statusEl.className = 'mint-status success';
     statusEl.innerHTML = entry.explorerUrl
-      ? `Submitted — <a href="${entry.explorerUrl}/tx/${txHash}" target="_blank" rel="noopener">view transaction on Ink Explorer ↗</a> (hidden from catalog for this 48h window)`
+      ? `Submitted — <a href="${entry.explorerUrl}/tx/${txHash}" target="_blank" rel="noopener">view transaction on ${entry.networkName} Explorer ↗</a> (hidden from catalog for this 48h window)`
       : `Submitted — ${txHash}`;
   } catch (err) {
     statusEl.className = 'mint-status error';
@@ -327,42 +461,55 @@ function renderCatalogCards(entries) {
       </div>
       ${entry.imageFile ? `<img src="assets/${entry.imageFile}" alt="${entry.title}" loading="lazy" />` : ''}
       <span class="card-title">${entry.title}</span>
-      <span class="card-desc">${entry.description || 'Verified on-chain collectible on Ink Mainnet.'}</span>
+      <span class="card-desc">${entry.description || `Verified on-chain collectible on ${entry.networkName}.`}</span>
       <div class="card-footer">
+        <span class="card-net-badge">${entry.networkName}</span>
         <span class="window-pill ${expired ? 'ended' : ''}" data-window-id="${entry.contractId}">${formatRemaining(remMs)}</span>
-        <span class="card-cta">${expired ? 'View Lot →' : 'Inspect &amp; Mint →'}</span>
+        <span class="card-cta">${expired ? 'View Lot →' : 'Mint →'}</span>
       </div>
     `;
     grid.appendChild(a);
   });
 }
 
-function renderContractsTable() {
+function renderContractsTable(entries) {
   const tbody = document.getElementById('contracts-tbody');
-  if (!tbody || tbody.dataset.populated === 'true') return;
-  tbody.innerHTML = SITE_DATA.entries.map((entry, i) => `
-    <tr>
-      <td><code>Lot ${String(i + 1).padStart(3, '0')}</code></td>
-      <td><a href="#/piece/${entry.contractId}" class="table-link">${entry.title}</a></td>
-      <td><code>${entry.symbol}</code></td>
-      <td>${entry.networkName} (${entry.chainId})</td>
-      <td>
-        <span class="addr-cell">
-          <code>${shortAddress(entry.address)}</code>
-          <button type="button" class="btn-copy" data-copy="${entry.address}">Copy</button>
-        </span>
-      </td>
-      <td><a href="${entry.explorerUrl}/address/${entry.address}" target="_blank" rel="noopener" class="table-link">Explorer ↗</a></td>
-    </tr>
-  `).join('');
-  tbody.dataset.populated = 'true';
+  if (!tbody) return;
+  const rows = entries || SITE_DATA.entries;
+  if (!rows.length) {
+    tbody.innerHTML = `<tr><td colspan="6" style="text-align:center;color:var(--cream-dim);padding:24px;">No contracts listed for this network yet.</td></tr>`;
+    return;
+  }
+  tbody.innerHTML = rows.map((entry) => {
+    const idx = SITE_DATA.entries.indexOf(entry);
+    return `
+      <tr>
+        <td><code>Lot ${String(idx + 1).padStart(3, '0')}</code></td>
+        <td><a href="#/piece/${entry.contractId}" class="table-link">${entry.title}</a></td>
+        <td><code>${entry.symbol}</code></td>
+        <td>${entry.networkName} (${entry.chainId})</td>
+        <td>
+          <span class="addr-cell">
+            <code>${shortAddress(entry.address)}</code>
+            <button type="button" class="btn-copy" data-copy="${entry.address}">Copy</button>
+          </span>
+        </td>
+        <td><a href="${entry.explorerUrl}/address/${entry.address}" target="_blank" rel="noopener" class="table-link">Explorer ↗</a></td>
+      </tr>
+    `;
+  }).join('');
 }
 
 function renderCatalog() {
   currentPieceEntry = null;
   document.getElementById('view-catalog').style.display = '';
   document.getElementById('view-piece').style.display = 'none';
-  const visibleEntries = SITE_DATA.entries.filter((e) => !isMintedHidden(e));
+
+  const byNetwork = selectedNetwork === 'all'
+    ? SITE_DATA.entries
+    : SITE_DATA.entries.filter((e) => String(e.chainId) === selectedNetwork);
+
+  const visibleEntries = byNetwork.filter((e) => !isMintedHidden(e));
   const metricCount = document.getElementById('metric-count');
   if (metricCount) metricCount.textContent = String(visibleEntries.length);
 
@@ -377,12 +524,17 @@ function renderCatalog() {
 
   const emptyNote = document.getElementById('catalog-empty');
   if (emptyNote) {
-    emptyNote.textContent = visibleEntries.length === 0
-      ? 'All collections have been minted for the current 48-hour window.'
-      : 'No collections match your search.';
+    const netObj = getAvailableNetworks().find((n) => n.key === selectedNetwork);
+    if (byNetwork.length === 0 && netObj) {
+      emptyNote.textContent = `No collections deployed on ${netObj.fullName} yet.`;
+    } else if (visibleEntries.length === 0) {
+      emptyNote.textContent = 'All collections have been minted for the current 48-hour window.';
+    } else {
+      emptyNote.textContent = 'No collections match your search.';
+    }
   }
   renderCatalogCards(filtered);
-  renderContractsTable();
+  renderContractsTable(byNetwork);
 }
 
 function renderPiece(contractId) {
@@ -397,7 +549,9 @@ function renderPiece(contractId) {
   document.getElementById('piece-lot').textContent = `Lot ${String(index + 1).padStart(3, '0')}`;
   document.getElementById('piece-title').textContent = entry.title;
   document.getElementById('piece-meta').textContent =
-    `${entry.kind === 'nft' ? 'Collectible' : 'Token'} · ${entry.networkName} Mainnet · ${entry.symbol}`;
+    `${entry.kind === 'nft' ? 'Collectible' : 'Token'} · ${entry.networkName} · ${entry.symbol}`;
+  const verifiedTag = document.getElementById('piece-verified-tag');
+  if (verifiedTag) verifiedTag.textContent = entry.networkName;
   document.getElementById('piece-desc').textContent = entry.description || '';
 
   const img = document.getElementById('piece-image');
@@ -418,7 +572,7 @@ function renderPiece(contractId) {
   if (mintedRec) {
     statusEl.className = 'mint-status success';
     statusEl.innerHTML = mintedRec.txHash && entry.explorerUrl
-      ? `Already minted — <a href="${entry.explorerUrl}/tx/${mintedRec.txHash}" target="_blank" rel="noopener">view transaction on Ink Explorer ↗</a>`
+      ? `Already minted — <a href="${entry.explorerUrl}/tx/${mintedRec.txHash}" target="_blank" rel="noopener">view transaction on ${entry.networkName} Explorer ↗</a>`
       : 'Already minted in this browser during the 48-hour window.';
   } else if (isWindowExpired(entry)) {
     statusEl.className = 'mint-status error';

@@ -16,7 +16,7 @@
   <div class="trust-banner">
     <div class="wrap trust-banner-inner">
       <span class="status-dot" aria-hidden="true"></span>
-      <span>Live on <strong>Ink Mainnet</strong> (Chain ID <code>57073</code>) · Non-custodial direct contract minting</span>
+      <span>Live on <strong>Ink · Base · Robinhood Chain</strong> · Multi-chain non-custodial contract minting</span>
     </div>
   </div>
 
@@ -38,6 +38,9 @@
       </nav>
 
       <div class="header-actions">
+        <select id="header-network-select" class="network-select" aria-label="Filter collections by network">
+          <option value="all">All Networks</option>
+        </select>
         <button id="connect-btn" class="btn-connect">Connect wallet</button>
       </div>
     </div>
@@ -49,8 +52,8 @@
     <!-- Hero -->
     <section class="hero wrap">
       <div class="hero-badge">
-        <span class="badge-pill">Verified Ink Collections</span>
-        <span class="badge-sub">EIP-6963 Native · Zero Platform Fees</span>
+        <span class="badge-pill">Multi-Chain Verified</span>
+        <span class="badge-sub">Ink · Base · Robinhood · Zero Platform Fees</span>
       </div>
       <h1 data-bind="siteTitle">The Vault</h1>
       <p class="tagline" data-bind="tagline">Curated on-chain collectibles deployed on Ink Mainnet. Direct, non-custodial minting with verifiable smart contracts.</p>
@@ -70,8 +73,8 @@
           <span>Direct On-Chain</span>
         </div>
         <div class="metric-item">
-          <strong>Chain 57073</strong>
-          <span>Ink Mainnet</span>
+          <strong>Multi-Chain</strong>
+          <span>Ink · Base · Robinhood</span>
         </div>
         <div class="metric-item">
           <strong>0 Approvals</strong>
@@ -88,6 +91,7 @@
           <h2>Select a Lot to Inspect &amp; Mint</h2>
         </div>
         <div class="catalog-controls">
+          <div class="network-pills" id="network-pills" role="group" aria-label="Network filter"></div>
           <input id="catalog-search" type="search" class="search-input" placeholder="Search by name or symbol (e.g. FLS19)…" aria-label="Search collections" />
         </div>
       </div>
@@ -206,8 +210,8 @@
           <p>Any modern EVM browser wallet that supports EIP-6963 or standard injected providers works seamlessly—including <strong>Rabby</strong>, <strong>MetaMask</strong>, <strong>Coinbase Wallet</strong>, <strong>Phantom (EVM)</strong>, and <strong>Brave Wallet</strong>.</p>
         </details>
         <details class="faq-item">
-          <summary>What network are these collectibles minted on?</summary>
-          <p>All collections in The Vault are deployed on <strong>Ink Mainnet</strong> (Chain ID <code>57073</code>), an Ethereum Layer-2 network. You will need a small amount of ETH on Ink to cover network gas fees.</p>
+          <summary>Which networks are supported for minting?</summary>
+          <p>The Vault supports multiple EVM networks including <strong>Ink Mainnet</strong> (Chain ID <code>57073</code>), <strong>Base Mainnet</strong> (Chain ID <code>8453</code>), and <strong>Robinhood Chain Testnet</strong> (Chain ID <code>46630</code>). Use the network selector at the top to filter collections by chain.</p>
         </details>
         <details class="faq-item">
           <summary>How do I verify a contract is legitimate before minting?</summary>
@@ -240,27 +244,30 @@
 
       <div class="help-grid">
         <div class="help-card">
-          <h3>Ink Mainnet RPC Parameters</h3>
-          <div class="rpc-list">
+          <div class="rpc-head">
+            <h3 id="rpc-title">Ink Mainnet RPC Parameters</h3>
+            <div class="rpc-tabs" id="rpc-tabs" role="tablist" aria-label="Network RPC parameters"></div>
+          </div>
+          <div class="rpc-list" id="rpc-list">
             <div class="rpc-row">
               <span>Network Name</span>
-              <div class="rpc-val"><code>Ink</code> <button type="button" class="btn-copy" data-copy="Ink">Copy</button></div>
+              <div class="rpc-val"><code id="rpc-name">Ink</code> <button type="button" class="btn-copy" id="rpc-copy-name" data-copy="Ink">Copy</button></div>
             </div>
             <div class="rpc-row">
               <span>RPC URL</span>
-              <div class="rpc-val"><code>https://rpc-gel.inkonchain.com</code> <button type="button" class="btn-copy" data-copy="https://rpc-gel.inkonchain.com">Copy</button></div>
+              <div class="rpc-val"><code id="rpc-url">https://rpc-gel.inkonchain.com</code> <button type="button" class="btn-copy" id="rpc-copy-url" data-copy="https://rpc-gel.inkonchain.com">Copy</button></div>
             </div>
             <div class="rpc-row">
               <span>Chain ID</span>
-              <div class="rpc-val"><code>57073</code> <button type="button" class="btn-copy" data-copy="57073">Copy</button></div>
+              <div class="rpc-val"><code id="rpc-chain">57073</code> <button type="button" class="btn-copy" id="rpc-copy-chain" data-copy="57073">Copy</button></div>
             </div>
             <div class="rpc-row">
               <span>Currency Symbol</span>
-              <div class="rpc-val"><code>ETH</code></div>
+              <div class="rpc-val"><code id="rpc-symbol">ETH</code></div>
             </div>
             <div class="rpc-row">
               <span>Block Explorer</span>
-              <div class="rpc-val"><a href="https://explorer.inkonchain.com" target="_blank" rel="noopener">explorer.inkonchain.com ↗</a></div>
+              <div class="rpc-val"><a id="rpc-explorer" href="https://explorer.inkonchain.com" target="_blank" rel="noopener">explorer.inkonchain.com ↗</a></div>
             </div>
           </div>
         </div>
@@ -297,7 +304,7 @@
           <div class="provenance-card">
             <div class="provenance-header">
               <span>On-Chain Verification</span>
-              <span class="verified-tag">Ink Mainnet</span>
+              <span class="verified-tag" id="piece-verified-tag">Ink Mainnet</span>
             </div>
             <div class="provenance-row">
               <span class="prov-label">Contract</span>
