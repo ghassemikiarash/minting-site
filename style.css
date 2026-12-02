@@ -1117,3 +1117,13 @@ code {
   background: var(--gold);
   border-radius: 2px;
 }
+
+/* ---------- Seasonal New Year Snow Overlay ---------- */
+.seasonal-snow {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  pointer-events: none;
+  z-index: 9999;
+}

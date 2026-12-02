@@ -33,7 +33,7 @@ async function copyText(value, label = 'Copied to clipboard') {
     await navigator.clipboard.writeText(value);
     showToast(label);
   } catch {
-    showToast('Copy failed — please copy manually.');
+    showToast('Copy failed — please copy manually');
   }
 }
 
@@ -262,6 +262,10 @@ async function loadData() {
     el.textContent = SITE_DATA.settings.tagline;
   });
   document.title = `${SITE_DATA.settings.siteTitle} — Multi-Chain On-Chain Collectibles`;
+  const footerYear = document.getElementById('footer-year');
+  if (footerYear) {
+    footerYear.textContent = `© ${new Date().getFullYear()} ${SITE_DATA.settings.siteTitle}`;
+  }
   const metricCount = document.getElementById('metric-count');
   if (metricCount) metricCount.textContent = String(SITE_DATA.entries.length);
   renderNetworkControls();
@@ -309,7 +313,7 @@ async function pickProvider() {
 async function connectWallet() {
   const provider = await pickProvider();
   if (!provider) {
-    alert('No browser wallet found. Install MetaMask, Rabby, or a similar extension.');
+    alert('No browser wallet found — install MetaMask, Rabby, or a similar extension');
     return null;
   }
   const accounts = await provider.request({ method: 'eth_requestAccounts' });
@@ -429,7 +433,7 @@ async function mint(entry) {
       : `Submitted — ${txHash}`;
   } catch (err) {
     statusEl.className = 'mint-status error';
-    statusEl.textContent = err?.message || 'Something went wrong sending that transaction.';
+    statusEl.textContent = err?.message || 'Something went wrong sending that transaction';
   } finally {
     syncMintButtonState(entry);
   }
@@ -456,7 +460,7 @@ async function mintFromCard(entry, btn) {
     await sendMintTx(entry);
     showToast(`Minted ${entry.title}!`);
   } catch (err) {
-    showToast(err?.message || 'Something went wrong sending that transaction.');
+    showToast(err?.message || 'Something went wrong sending that transaction');
     btn.disabled = false;
     btn.textContent = 'Mint';
   }
@@ -700,11 +704,11 @@ function renderCatalog() {
   if (emptyNote) {
     const netObj = getAvailableNetworks().find((n) => n.key === selectedNetwork);
     if (byNetwork.length === 0 && netObj) {
-      emptyNote.textContent = `No collections deployed on ${netObj.fullName} yet.`;
+      emptyNote.textContent = `No collections deployed on ${netObj.fullName} yet`;
     } else if (visibleEntries.length === 0) {
-      emptyNote.textContent = 'All collections have been minted for the current 48-hour window.';
+      emptyNote.textContent = 'All collections have been minted for the current 48-hour window';
     } else {
-      emptyNote.textContent = 'No collections match your search.';
+      emptyNote.textContent = 'No collections match your search';
     }
   }
   renderCatalogCards(filtered);
@@ -748,10 +752,10 @@ function renderPiece(contractId) {
     statusEl.className = 'mint-status success';
     statusEl.innerHTML = mintedRec.txHash && entry.explorerUrl
       ? `Already minted — <a href="${entry.explorerUrl}/tx/${mintedRec.txHash}" target="_blank" rel="noopener">view transaction on ${entry.networkName} Explorer ↗</a>`
-      : 'Already minted in this browser during the 48-hour window.';
+      : 'Already minted in this browser during the 48-hour window';
   } else if (isWindowExpired(entry)) {
     statusEl.className = 'mint-status error';
-    statusEl.textContent = 'The 48-hour minting window for this collection has ended.';
+    statusEl.textContent = 'The 48-hour minting window for this collection has ended';
   } else {
     statusEl.textContent = '';
     statusEl.className = 'mint-status';
@@ -830,6 +834,90 @@ function initScrollReveal() {
     io.observe(el);
   });
 }
+
+function isNewYearSeason(now = new Date()) {
+  const params = new URLSearchParams(location.search);
+  const override = params.get('snow');
+  if (override === '1') return true;
+  if (override === '0') return false;
+  const month = now.getMonth(); // 0 = Jan, 11 = Dec
+  const day = now.getDate();
+  return (month === 11 && day >= 15) || (month === 0 && day <= 7);
+}
+
+function initSeasonalSnow() {
+  if (!isNewYearSeason()) return;
+  if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  if (document.getElementById('seasonal-snow')) return;
+
+  const canvas = document.createElement('canvas');
+  canvas.id = 'seasonal-snow';
+  canvas.className = 'seasonal-snow';
+  canvas.setAttribute('aria-hidden', 'true');
+  document.body.appendChild(canvas);
+
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
+
+  let width = 0;
+  let height = 0;
+  let dpr = 1;
+  let rafId = null;
+
+  const resize = () => {
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    width = window.innerWidth;
+    height = window.innerHeight;
+    canvas.width = Math.floor(width * dpr);
+    canvas.height = Math.floor(height * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  };
+  resize();
+  window.addEventListener('resize', resize, { passive: true });
+
+  const count = width < 640 ? 32 : 58;
+  const flakes = Array.from({ length: count }, () => ({
+    x: Math.random() * width,
+    y: Math.random() * height,
+    r: 1.2 + Math.random() * 2.2,
+    speedY: 0.45 + Math.random() * 0.85,
+    drift: (Math.random() - 0.5) * 0.35,
+    phase: Math.random() * Math.PI * 2,
+    alpha: 0.25 + Math.random() * 0.5
+  }));
+
+  const tick = () => {
+    if (document.hidden) {
+      rafId = requestAnimationFrame(tick);
+      return;
+    }
+    ctx.clearRect(0, 0, width, height);
+    for (const f of flakes) {
+      f.phase += 0.015;
+      f.y += f.speedY;
+      f.x += f.drift + Math.sin(f.phase) * 0.25;
+      if (f.y > height + 6) {
+        f.y = -6;
+        f.x = Math.random() * width;
+      }
+      if (f.x > width + 6) f.x = -6;
+      else if (f.x < -6) f.x = width + 6;
+
+      ctx.beginPath();
+      ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+      ctx.fillStyle = `rgba(244, 240, 232, ${f.alpha})`;
+      ctx.fill();
+    }
+    rafId = requestAnimationFrame(tick);
+  };
+
+  rafId = requestAnimationFrame(tick);
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && !rafId) rafId = requestAnimationFrame(tick);
+  });
+}
+
+initSeasonalSnow();
 
 loadData().then(() => {
   render();

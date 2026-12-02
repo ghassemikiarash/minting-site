@@ -1,13 +1,13 @@
 {
   "settings": {
     "siteTitle": "Mintin",
-    "tagline": "Curated multi-chain collectibles across Ink, Base, and Robinhood Chain. Direct, non-custodial minting with verifiable smart contracts."
+    "tagline": "Curated multi-chain collectibles across Ink, Base, and Robinhood Chain. Direct, non-custodial minting with verifiable smart contracts"
   },
   "entries": [
     {
       "contractId": "75cda44b-8877-4957-9504-debf05dfd3d8",
       "title": "Fabled Lynxes",
-      "description": "A limited on-chain series of nocturnal feline guardians rendered in warm brass and obsidian tones, minted directly on Ink Mainnet.",
+      "description": "A limited on-chain series of nocturnal feline guardians rendered in warm brass and obsidian tones, minted directly on Ink Mainnet",
       "imageFile": "75cda44b-8877-4957-9504-debf05dfd3d8.png",
       "mintAmount": "100",
       "kind": "nft",
@@ -22,7 +22,7 @@
     {
       "contractId": "b9e43eb5-dd3b-42bd-aa84-3665cef925a3",
       "title": "Iron Golems",
-      "description": "Monolithic sentinel constructs forged for permanence. Each piece is minted directly from the verified Ink contract with zero intermediaries.",
+      "description": "Monolithic sentinel constructs forged for permanence. Each piece is minted directly from the verified Ink contract with zero intermediaries",
       "imageFile": "b9e43eb5-dd3b-42bd-aa84-3665cef925a3.png",
       "mintAmount": "100",
       "kind": "nft",
@@ -37,7 +37,7 @@
     {
       "contractId": "e6d035fc-dd9e-469b-87c8-7061e98091db",
       "title": "Solar Pioneers",
-      "description": "Archival editions celebrating orbital cartographers and solar voyagers, permanently recorded on the Ink L2 network.",
+      "description": "Archival editions celebrating orbital cartographers and solar voyagers, permanently recorded on the Ink L2 network",
       "imageFile": "e6d035fc-dd9e-469b-87c8-7061e98091db.jpg",
       "mintAmount": "100",
       "kind": "nft",
@@ -52,7 +52,7 @@
     {
       "contractId": "16201a3c-e6ec-4332-8a5e-890b51f73725",
       "title": "Fabled Wardens",
-      "description": "Armored keepers of the archive. Designed for collectors who value transparent, direct-to-contract provenance.",
+      "description": "Armored keepers of the archive. Designed for collectors who value transparent, direct-to-contract provenance",
       "imageFile": "16201a3c-e6ec-4332-8a5e-890b51f73725.jpg",
       "mintAmount": "100",
       "kind": "nft",
@@ -67,7 +67,7 @@
     {
       "contractId": "390ca78e-7e0f-4f98-be11-37abc853ef2a",
       "title": "Feral Rovers",
-      "description": "Autonomous frontier scouts traversing uncharted terrain, issued as standalone on-chain collectibles on Ink.",
+      "description": "Autonomous frontier scouts traversing uncharted terrain, issued as standalone on-chain collectibles on Ink",
       "imageFile": "390ca78e-7e0f-4f98-be11-37abc853ef2a.jpg",
       "mintAmount": "100",
       "kind": "nft",
@@ -82,7 +82,7 @@
     {
       "contractId": "cb67dc89-1bf0-49ea-b3ea-aa1904e13d51",
       "title": "Golden Echoes",
-      "description": "Harmonic relics cast in gilded geometry. Minted with a single standard transaction and verifiable on Ink Explorer.",
+      "description": "Harmonic relics cast in gilded geometry. Minted with a single standard transaction and verifiable on Ink Explorer",
       "imageFile": "cb67dc89-1bf0-49ea-b3ea-aa1904e13d51.jpg",
       "mintAmount": "100",
       "kind": "nft",
@@ -97,7 +97,7 @@
     {
       "contractId": "a6790409-3ced-44ea-868f-be26902c636e",
       "title": "Solar Lynxes",
-      "description": "Radiant counterparts to the nocturnal lynx lineage, captured in high-contrast solar palettes on Ink Mainnet.",
+      "description": "Radiant counterparts to the nocturnal lynx lineage, captured in high-contrast solar palettes on Ink Mainnet",
       "imageFile": "a6790409-3ced-44ea-868f-be26902c636e.jpg",
       "mintAmount": "100",
       "kind": "nft",
@@ -112,7 +112,7 @@
     {
       "contractId": "aa3afd9a-5aa6-484a-a78b-3744f8f6017e",
       "title": "Amber Owls",
-      "description": "Watchful nocturnal emblems of the Vault, combining timeless editorial aesthetics with transparent on-chain ownership.",
+      "description": "Watchful nocturnal emblems of Mintin, combining timeless editorial aesthetics with transparent on-chain ownership",
       "imageFile": "aa3afd9a-5aa6-484a-a78b-3744f8f6017e.png",
       "mintAmount": "100",
       "kind": "nft",
