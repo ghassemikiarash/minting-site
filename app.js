@@ -138,13 +138,13 @@ const NETWORK_PRESETS = [
     explorerUrl: 'https://basescan.org'
   },
   {
-    chainId: 46630,
-    key: '46630',
+    chainId: 4663,
+    key: '4663',
     label: 'Robinhood',
-    fullName: 'Robinhood Chain Testnet',
-    rpcUrl: 'https://rpc.testnet.chain.robinhood.com',
+    fullName: 'Robinhood Chain',
+    rpcUrl: 'https://rpc.mainnet.chain.robinhood.com',
     currencySymbol: 'ETH',
-    explorerUrl: 'https://explorer.testnet.chain.robinhood.com'
+    explorerUrl: 'https://robinhoodchain.blockscout.com'
   }
 ];
 
