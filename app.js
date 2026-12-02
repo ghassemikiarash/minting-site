@@ -395,6 +395,19 @@ async function ensureChain(entry) {
 }
 
 // ---------- Mint ----------
+async function sendMintTx(entry) {
+  await ensureChain(entry);
+  const data = entry.kind === 'nft'
+    ? NFT_MINT_SELECTOR
+    : TOKEN_MINT_SELECTOR + toHex32(parseUnits18(entry.mintAmount));
+  const txHash = await activeProvider.request({
+    method: 'eth_sendTransaction',
+    params: [{ from: activeAccount, to: entry.address, data }]
+  });
+  markMinted(entry, txHash);
+  return txHash;
+}
+
 async function mint(entry) {
   const statusEl = document.getElementById('mint-status');
   const actionBtn = document.getElementById('mint-action-btn');
@@ -406,17 +419,8 @@ async function mint(entry) {
   statusEl.textContent = '';
   actionBtn.disabled = true;
   try {
-    await ensureChain(entry);
-    const data = entry.kind === 'nft'
-      ? NFT_MINT_SELECTOR
-      : TOKEN_MINT_SELECTOR + toHex32(parseUnits18(entry.mintAmount));
-
     statusEl.textContent = 'Confirm the transaction in your wallet...';
-    const txHash = await activeProvider.request({
-      method: 'eth_sendTransaction',
-      params: [{ from: activeAccount, to: entry.address, data }]
-    });
-    markMinted(entry, txHash);
+    const txHash = await sendMintTx(entry);
     statusEl.className = 'mint-status success';
     statusEl.innerHTML = entry.explorerUrl
       ? `Submitted — <a href="${entry.explorerUrl}/tx/${txHash}" target="_blank" rel="noopener">view transaction on ${entry.networkName} Explorer ↗</a> (hidden from catalog for this 48h window)`
@@ -426,6 +430,33 @@ async function mint(entry) {
     statusEl.textContent = err?.message || 'Something went wrong sending that transaction.';
   } finally {
     syncMintButtonState(entry);
+  }
+}
+
+async function mintFromCard(entry, btn) {
+  if (isMintedHidden(entry) || isWindowExpired(entry)) {
+    renderCatalog();
+    return;
+  }
+  btn.disabled = true;
+  try {
+    if (!activeAccount) {
+      btn.textContent = 'Connecting…';
+      const acc = await connectWallet();
+      if (!acc) {
+        btn.disabled = false;
+        btn.textContent = 'Mint';
+        return;
+      }
+    }
+    btn.textContent = 'Minting…';
+    showToast('Confirm the transaction in your wallet…');
+    await sendMintTx(entry);
+    showToast(`Minted ${entry.title}!`);
+  } catch (err) {
+    showToast(err?.message || 'Something went wrong sending that transaction.');
+    btn.disabled = false;
+    btn.textContent = 'Mint';
   }
 }
 
@@ -505,6 +536,13 @@ function renderPage(sectionId) {
   window.scrollTo({ top: 0, behavior: 'instant' });
 }
 
+function getNetworkThemeClass(chainId) {
+  if (chainId === 57073) return 'net-ink';
+  if (chainId === 8453) return 'net-base';
+  if (chainId === 4663) return 'net-robinhood';
+  return 'net-default';
+}
+
 function renderCatalogCards(entries) {
   const grid = document.getElementById('catalog-grid');
   const emptyNote = document.getElementById('catalog-empty');
@@ -515,25 +553,57 @@ function renderCatalogCards(entries) {
     const idx = SITE_DATA.entries.indexOf(entry);
     const remMs = getRemainingMs(entry);
     const expired = remMs <= 0;
-    const a = document.createElement('a');
-    a.href = `#/piece/${entry.contractId}`;
-    a.className = 'catalog-card';
-    a.style.setProperty('--stagger', String(cardIdx));
-    a.innerHTML = `
+    const card = document.createElement('article');
+    card.className = 'catalog-card';
+    card.tabIndex = 0;
+    card.setAttribute('role', 'link');
+    card.setAttribute('aria-label', `${entry.title} — inspect details`);
+    card.style.setProperty('--stagger', String(cardIdx));
+    card.innerHTML = `
       <div class="card-top">
         <span class="lot-number">Lot ${String(idx + 1).padStart(3, '0')}</span>
-        <span class="symbol-badge">${entry.symbol}</span>
+        <div class="card-top-meta">
+          <span class="window-pill ${expired ? 'ended' : ''}" data-window-id="${entry.contractId}">${formatRemaining(remMs)}</span>
+          <span class="symbol-badge">${entry.symbol}</span>
+        </div>
       </div>
       ${entry.imageFile ? `<img src="assets/${entry.imageFile}" alt="${entry.title}" loading="lazy" />` : ''}
       <span class="card-title">${entry.title}</span>
       <span class="card-desc">${entry.description || `Verified on-chain collectible on ${entry.networkName}.`}</span>
       <div class="card-footer">
-        <span class="card-net-badge">${entry.networkName}</span>
-        <span class="window-pill ${expired ? 'ended' : ''}" data-window-id="${entry.contractId}">${formatRemaining(remMs)}</span>
-        <span class="card-cta">${expired ? 'View Lot →' : 'Mint →'}</span>
+        <button type="button" class="card-net-btn ${getNetworkThemeClass(entry.chainId)}" title="Filter by ${entry.networkName}">
+          <span class="net-dot" aria-hidden="true"></span>
+          <span>${entry.networkName}</span>
+        </button>
+        <button type="button" class="card-mint-btn" ${expired ? 'disabled' : ''}>${expired ? 'Closed' : 'Mint'}</button>
       </div>
     `;
-    grid.appendChild(a);
+
+    card.addEventListener('click', (e) => {
+      if (e.target.closest('button, a')) return;
+      location.hash = `#/piece/${entry.contractId}`;
+    });
+    card.addEventListener('keydown', (e) => {
+      if (e.target !== card) return;
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        location.hash = `#/piece/${entry.contractId}`;
+      }
+    });
+
+    card.querySelector('.card-net-btn').addEventListener('click', (e) => {
+      e.stopPropagation();
+      const next = selectedNetworkFilter === String(entry.chainId) ? 'all' : String(entry.chainId);
+      setSelectedNetwork(next);
+    });
+
+    const mintBtn = card.querySelector('.card-mint-btn');
+    mintBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      mintFromCard(entry, mintBtn);
+    });
+
+    grid.appendChild(card);
   });
 }
 
@@ -661,6 +731,11 @@ setInterval(() => {
     const remMs = getRemainingMs(entry);
     el.textContent = formatRemaining(remMs);
     el.classList.toggle('ended', remMs <= 0);
+    const cardBtn = el.closest('.catalog-card')?.querySelector('.card-mint-btn');
+    if (cardBtn && remMs <= 0) {
+      cardBtn.disabled = true;
+      cardBtn.textContent = 'Closed';
+    }
   });
   if (currentPieceEntry) {
     const pieceWindowEl = document.getElementById('piece-window');
