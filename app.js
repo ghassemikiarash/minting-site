@@ -317,6 +317,7 @@ async function connectWallet() {
     return null;
   }
   const accounts = await provider.request({ method: 'eth_requestAccounts' });
+  if (!accounts || !accounts.length) return null;
   activeProvider = provider;
   activeAccount = accounts[0];
   updateConnectButtons();
@@ -329,23 +330,19 @@ let lastCatalogScrollY = null;
 let lastInspectedContractId = null;
 
 function syncMintButtonState(entry) {
-  const mintConnectBtn = document.getElementById('mint-connect-btn');
   const mintActionBtn = document.getElementById('mint-action-btn');
-  if (!mintConnectBtn || !mintActionBtn) return;
+  if (!mintActionBtn) return;
 
   const minted = entry && isMintedHidden(entry);
   const expired = entry && isWindowExpired(entry);
 
+  mintActionBtn.style.display = 'inline-flex';
   if (minted) {
-    mintConnectBtn.style.display = 'none';
-    mintActionBtn.style.display = 'inline-flex';
     mintActionBtn.disabled = true;
     mintActionBtn.textContent = 'Minted ✓';
     return;
   }
   if (expired) {
-    mintConnectBtn.style.display = 'none';
-    mintActionBtn.style.display = 'inline-flex';
     mintActionBtn.disabled = true;
     mintActionBtn.textContent = 'Minting Closed (48h Ended)';
     return;
@@ -353,13 +350,6 @@ function syncMintButtonState(entry) {
 
   mintActionBtn.disabled = false;
   mintActionBtn.textContent = 'Mint Collectible';
-  if (activeAccount) {
-    mintConnectBtn.style.display = 'none';
-    mintActionBtn.style.display = 'inline-flex';
-  } else {
-    mintConnectBtn.style.display = 'inline-flex';
-    mintActionBtn.style.display = 'none';
-  }
 }
 
 function updateConnectButtons() {
@@ -373,7 +363,6 @@ function updateConnectButtons() {
 }
 
 document.getElementById('connect-btn').addEventListener('click', () => connectWallet());
-document.getElementById('mint-connect-btn').addEventListener('click', () => connectWallet());
 
 // ---------- Network switch/add ----------
 async function ensureChain(entry) {
@@ -425,6 +414,16 @@ async function mint(entry) {
   statusEl.textContent = '';
   actionBtn.disabled = true;
   try {
+    if (!activeAccount || !activeProvider) {
+      actionBtn.textContent = 'Connecting…';
+      statusEl.textContent = 'Connect your wallet to continue...';
+      const acc = await connectWallet();
+      if (!acc) {
+        statusEl.textContent = '';
+        return;
+      }
+    }
+    actionBtn.textContent = 'Minting…';
     statusEl.textContent = 'Confirm the transaction in your wallet...';
     const txHash = await sendMintTx(entry);
     statusEl.className = 'mint-status success';
@@ -446,7 +445,7 @@ async function mintFromCard(entry, btn) {
   }
   btn.disabled = true;
   try {
-    if (!activeAccount) {
+    if (!activeAccount || !activeProvider) {
       btn.textContent = 'Connecting…';
       const acc = await connectWallet();
       if (!acc) {
