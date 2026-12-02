@@ -242,7 +242,7 @@ function setSelectedNetwork(chainKey, scrollToCatalog) {
   if (location.hash.startsWith('#/piece/')) {
     location.hash = '#/';
   } else {
-    renderCatalog();
+    render();
   }
   if (scrollToCatalog) {
     setTimeout(() => {
@@ -430,14 +430,79 @@ async function mint(entry) {
 }
 
 // ---------- Routing & Rendering ----------
+const SECTION_ROUTES = {
+  '#/how-to-mint': 'how-it-works',
+  '#how-it-works': 'how-it-works',
+  '#/security': 'security',
+  '#security': 'security',
+  '#/contracts': 'contracts',
+  '#contracts': 'contracts',
+  '#/faq': 'faq',
+  '#faq': 'faq',
+  '#/help': 'help',
+  '#help': 'help'
+};
+
+const ROUTE_BY_SECTION = {
+  'how-it-works': '#/how-to-mint',
+  security: '#/security',
+  contracts: '#/contracts',
+  faq: '#/faq',
+  help: '#/help'
+};
+
+function updateNavActive(activeRoute) {
+  document.querySelectorAll('.main-nav .nav-link').forEach((link) => {
+    link.classList.toggle('active', link.dataset.route === activeRoute);
+  });
+}
+
 function render() {
   const hash = location.hash || '#/';
   const pieceMatch = hash.match(/^#\/piece\/(.+)$/);
   if (pieceMatch) {
+    updateNavActive('');
     renderPiece(pieceMatch[1]);
-  } else {
-    renderCatalog();
+    return;
   }
+  const sectionId = SECTION_ROUTES[hash];
+  if (sectionId) {
+    updateNavActive(ROUTE_BY_SECTION[sectionId] || '');
+    renderPage(sectionId);
+    return;
+  }
+  updateNavActive('#/');
+  renderCatalog();
+  if (hash === '#catalog' || hash === '#/catalog') {
+    setTimeout(() => {
+      document.getElementById('catalog')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 40);
+  }
+}
+
+function renderPage(sectionId) {
+  currentPieceEntry = null;
+  document.getElementById('view-catalog').style.display = 'none';
+  document.getElementById('view-piece').style.display = 'none';
+  const pageView = document.getElementById('view-page');
+  pageView.style.display = '';
+
+  pageView.querySelectorAll('section[id]').forEach((sec) => {
+    const active = sec.id === sectionId;
+    sec.style.display = active ? '' : 'none';
+    if (active) {
+      sec.classList.add('reveal-visible');
+      sec.querySelectorAll('.reveal').forEach((el) => el.classList.add('reveal-visible'));
+    }
+  });
+
+  if (sectionId === 'contracts' && SITE_DATA?.entries) {
+    const byNetwork = selectedNetwork === 'all'
+      ? SITE_DATA.entries
+      : SITE_DATA.entries.filter((e) => String(e.chainId) === selectedNetwork);
+    renderContractsTable(byNetwork);
+  }
+  window.scrollTo({ top: 0, behavior: 'instant' });
 }
 
 function renderCatalogCards(entries) {
@@ -503,6 +568,7 @@ function renderContractsTable(entries) {
 function renderCatalog() {
   currentPieceEntry = null;
   document.getElementById('view-catalog').style.display = '';
+  document.getElementById('view-page').style.display = 'none';
   document.getElementById('view-piece').style.display = 'none';
 
   const byNetwork = selectedNetwork === 'all'
@@ -542,6 +608,7 @@ function renderPiece(contractId) {
   if (!entry) { location.hash = '#/'; return; }
   currentPieceEntry = entry;
   document.getElementById('view-catalog').style.display = 'none';
+  document.getElementById('view-page').style.display = 'none';
   document.getElementById('view-piece').style.display = '';
   window.scrollTo({ top: 0, behavior: 'instant' });
 
@@ -604,7 +671,8 @@ setInterval(() => {
 
 // ---------- Search, Copy & Smooth Section Navigation ----------
 document.getElementById('catalog-search')?.addEventListener('input', () => {
-  if (!location.hash.startsWith('#/piece/')) renderCatalog();
+  const hash = location.hash || '#/';
+  if (!hash.startsWith('#/piece/') && !SECTION_ROUTES[hash]) renderCatalog();
 });
 
 document.addEventListener('click', (e) => {

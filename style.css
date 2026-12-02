@@ -1002,3 +1002,25 @@ code {
   .search-input { min-width: 100%; }
   .rpc-row, .provenance-row { flex-direction: column; align-items: flex-start; }
 }
+
+/* ---------- Dedicated Page Views & Active Nav ---------- */
+.page-top-bar {
+  padding-top: 32px;
+}
+.page-top-bar .back-link {
+  margin-bottom: 0;
+}
+.main-nav .nav-link.active {
+  color: var(--gold-bright);
+  position: relative;
+}
+.main-nav .nav-link.active::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -6px;
+  height: 2px;
+  background: var(--gold);
+  border-radius: 2px;
+}
