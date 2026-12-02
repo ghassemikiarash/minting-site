@@ -321,6 +321,8 @@ async function connectWallet() {
 }
 
 let currentPieceEntry = null;
+let lastCatalogScrollY = null;
+let lastInspectedContractId = null;
 
 function syncMintButtonState(entry) {
   const mintConnectBtn = document.getElementById('mint-connect-btn');
@@ -492,6 +494,11 @@ function render() {
   const hash = location.hash || '#/';
   const pieceMatch = hash.match(/^#\/piece\/(.+)$/);
   if (pieceMatch) {
+    const catalogView = document.getElementById('view-catalog');
+    if (catalogView && catalogView.style.display !== 'none') {
+      lastCatalogScrollY = window.scrollY;
+      lastInspectedContractId = pieceMatch[1];
+    }
     updateNavActive('');
     renderPiece(pieceMatch[1]);
     return;
@@ -502,17 +509,47 @@ function render() {
     renderPage(sectionId);
     return;
   }
+  const returnedFromPieceId = currentPieceEntry ? currentPieceEntry.contractId : null;
   updateNavActive('#/');
   renderCatalog();
   if (hash === '#catalog' || hash === '#/catalog') {
+    lastCatalogScrollY = null;
+    lastInspectedContractId = null;
     setTimeout(() => {
       document.getElementById('catalog')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }, 40);
+  } else if (returnedFromPieceId || lastInspectedContractId) {
+    const targetId = returnedFromPieceId || lastInspectedContractId;
+    const savedY = lastCatalogScrollY;
+    lastCatalogScrollY = null;
+    lastInspectedContractId = null;
+    requestAnimationFrame(() => {
+      const targetCard = targetId
+        ? document.querySelector(`.catalog-card[data-contract-id="${CSS.escape(targetId)}"]`)
+        : null;
+      if (savedY !== null && targetCard) {
+        window.scrollTo({ top: savedY, behavior: 'instant' });
+        const rect = targetCard.getBoundingClientRect();
+        if (rect.bottom < 0 || rect.top > window.innerHeight) {
+          targetCard.scrollIntoView({ behavior: 'instant', block: 'center' });
+        }
+      } else if (targetCard) {
+        targetCard.scrollIntoView({ behavior: 'instant', block: 'center' });
+      } else if (savedY !== null) {
+        window.scrollTo({ top: savedY, behavior: 'instant' });
+      }
+      if (targetCard) {
+        targetCard.classList.add('card-returned');
+        setTimeout(() => targetCard.classList.remove('card-returned'), 1400);
+      }
+    });
   }
 }
 
 function renderPage(sectionId) {
   currentPieceEntry = null;
+  lastCatalogScrollY = null;
+  lastInspectedContractId = null;
   document.getElementById('view-catalog').style.display = 'none';
   document.getElementById('view-piece').style.display = 'none';
   const pageView = document.getElementById('view-page');
@@ -555,6 +592,7 @@ function renderCatalogCards(entries) {
     const expired = remMs <= 0;
     const card = document.createElement('article');
     card.className = 'catalog-card';
+    card.dataset.contractId = entry.contractId;
     card.tabIndex = 0;
     card.setAttribute('role', 'link');
     card.setAttribute('aria-label', `${entry.title} — inspect details`);
@@ -593,7 +631,7 @@ function renderCatalogCards(entries) {
 
     card.querySelector('.card-net-btn').addEventListener('click', (e) => {
       e.stopPropagation();
-      const next = selectedNetworkFilter === String(entry.chainId) ? 'all' : String(entry.chainId);
+      const next = selectedNetwork === String(entry.chainId) ? 'all' : String(entry.chainId);
       setSelectedNetwork(next);
     });
 
