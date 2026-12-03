@@ -43,7 +43,14 @@
         <select id="header-network-select" class="network-select" aria-label="Filter collections by network">
           <option value="all">All Networks</option>
         </select>
-        <button id="connect-btn" class="btn-connect">Connect wallet</button>
+        <div class="wallet-menu-wrap" id="wallet-menu-wrap">
+          <button id="connect-btn" class="btn-connect" type="button">Connect wallet</button>
+          <div id="wallet-dropdown" class="wallet-dropdown" hidden>
+            <div class="wallet-dropdown-addr" id="wallet-dropdown-addr"></div>
+            <button type="button" class="wallet-dropdown-item" id="wallet-copy-btn">Copy address</button>
+            <button type="button" class="wallet-dropdown-item danger" id="wallet-disconnect-btn">Disconnect</button>
+          </div>
+        </div>
       </div>
     </div>
   </header>

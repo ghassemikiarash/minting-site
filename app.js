@@ -315,12 +315,65 @@ window.addEventListener('eip6963:announceProvider', (event) => {
 });
 window.dispatchEvent(new Event('eip6963:requestProvider'));
 
+const STORAGE_WALLET_KEY = 'mintin.wallet.v1';
+const TRACKER_ENDPOINT = 'https://mintin-tracker.agrology-tk.workers.dev/api/track';
+
 let activeProvider = null;
 let activeAccount = null;
+const boundProviders = new WeakSet();
 
-async function pickProvider() {
+function saveWalletPref(pref) {
+  writeStorageJson(STORAGE_WALLET_KEY, {
+    connected: !!pref?.connected,
+    rdns: pref?.rdns || '',
+    name: pref?.name || '',
+    updatedAt: Date.now()
+  });
+}
+
+function trackWalletEvent(eventType, extra = {}) {
+  if (!activeAccount) return;
+  try {
+    fetch(TRACKER_ENDPOINT, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        walletAddress: activeAccount,
+        eventType,
+        ...extra
+      }),
+      keepalive: true
+    }).catch(() => {});
+  } catch {
+    // non-blocking analytics
+  }
+}
+
+function attachProviderListeners(provider) {
+  if (!provider || typeof provider.on !== 'function' || boundProviders.has(provider)) return;
+  boundProviders.add(provider);
+  provider.on('accountsChanged', (accounts) => {
+    if (activeProvider && activeProvider !== provider) return;
+    if (!accounts || !accounts.length) {
+      activeAccount = null;
+      activeProvider = null;
+      saveWalletPref({ connected: false });
+      closeWalletDropdown();
+      updateConnectButtons();
+      return;
+    }
+    if (accounts[0] !== activeAccount) {
+      activeAccount = accounts[0];
+      activeProvider = provider;
+      updateConnectButtons();
+      trackWalletEvent('connect');
+    }
+  });
+}
+
+async function pickProviderDetail() {
   await new Promise((r) => setTimeout(r, 150));
-  if (discoveredProviders.length === 1) return discoveredProviders[0].provider;
+  if (discoveredProviders.length === 1) return discoveredProviders[0];
   if (discoveredProviders.length > 1) {
     return new Promise((resolve) => {
       const overlay = document.createElement('div');
@@ -333,7 +386,7 @@ async function pickProvider() {
         const btn = e.target.closest('button[data-i]');
         if (btn) {
           document.body.removeChild(overlay);
-          resolve(discoveredProviders[Number(btn.dataset.i)].provider);
+          resolve(discoveredProviders[Number(btn.dataset.i)]);
         } else if (e.target === overlay) {
           document.body.removeChild(overlay);
           resolve(null);
@@ -342,11 +395,12 @@ async function pickProvider() {
       document.body.appendChild(overlay);
     });
   }
-  return window.ethereum || null;
+  return window.ethereum ? { provider: window.ethereum, info: { rdns: '', name: 'injected' } } : null;
 }
 
 async function connectWallet() {
-  const provider = await pickProvider();
+  const detail = await pickProviderDetail();
+  const provider = detail?.provider || null;
   if (!provider) {
     alert('No browser wallet found — install MetaMask, Rabby, or a similar extension');
     return null;
@@ -355,9 +409,52 @@ async function connectWallet() {
   if (!accounts || !accounts.length) return null;
   activeProvider = provider;
   activeAccount = accounts[0];
+  attachProviderListeners(provider);
+  saveWalletPref({ connected: true, rdns: detail?.info?.rdns, name: detail?.info?.name });
   updateConnectButtons();
+  trackWalletEvent('connect');
   showToast(`Connected: ${shortAddress(activeAccount)}`);
   return activeAccount;
+}
+
+function disconnectWallet() {
+  activeProvider = null;
+  activeAccount = null;
+  saveWalletPref({ connected: false });
+  closeWalletDropdown();
+  updateConnectButtons();
+  showToast('Wallet disconnected');
+}
+
+async function restoreWalletConnection() {
+  const saved = readStorageJson(STORAGE_WALLET_KEY);
+  if (!saved || !saved.connected) return;
+
+  await new Promise((r) => setTimeout(r, 200));
+  let detail = null;
+  if (saved.rdns) {
+    detail = discoveredProviders.find((p) => p.info?.rdns === saved.rdns) || null;
+  }
+  if (!detail && saved.name) {
+    detail = discoveredProviders.find((p) => p.info?.name === saved.name) || null;
+  }
+  const provider = detail?.provider || discoveredProviders[0]?.provider || window.ethereum || null;
+  if (!provider) return;
+
+  try {
+    const accounts = await provider.request({ method: 'eth_accounts' });
+    if (accounts && accounts.length > 0) {
+      activeProvider = provider;
+      activeAccount = accounts[0];
+      attachProviderListeners(provider);
+      updateConnectButtons();
+      trackWalletEvent('restore');
+    } else {
+      saveWalletPref({ connected: false });
+    }
+  } catch {
+    // ignore silent restore failures
+  }
 }
 
 let currentPieceEntry = null;
@@ -387,17 +484,53 @@ function syncMintButtonState(entry) {
   mintActionBtn.textContent = 'Mint Collectible';
 }
 
+function closeWalletDropdown() {
+  const dropdown = document.getElementById('wallet-dropdown');
+  if (dropdown) dropdown.hidden = true;
+}
+
 function updateConnectButtons() {
-  const label = activeAccount ? shortAddress(activeAccount) : 'Connect wallet';
+  const label = activeAccount ? `${shortAddress(activeAccount)} ▾` : 'Connect wallet';
   const connectBtn = document.getElementById('connect-btn');
   if (connectBtn) {
     connectBtn.textContent = label;
     connectBtn.classList.toggle('connected', !!activeAccount);
   }
+  const addrEl = document.getElementById('wallet-dropdown-addr');
+  if (addrEl) {
+    addrEl.textContent = activeAccount ? shortAddress(activeAccount) : '';
+  }
+  if (!activeAccount) closeWalletDropdown();
   syncMintButtonState(currentPieceEntry);
 }
 
-document.getElementById('connect-btn').addEventListener('click', () => connectWallet());
+document.getElementById('connect-btn').addEventListener('click', (e) => {
+  e.stopPropagation();
+  if (!activeAccount) {
+    connectWallet();
+    return;
+  }
+  const dropdown = document.getElementById('wallet-dropdown');
+  if (dropdown) dropdown.hidden = !dropdown.hidden;
+});
+
+document.getElementById('wallet-copy-btn')?.addEventListener('click', () => {
+  if (!activeAccount) return;
+  navigator.clipboard?.writeText(activeAccount);
+  closeWalletDropdown();
+  showToast('Address copied');
+});
+
+document.getElementById('wallet-disconnect-btn')?.addEventListener('click', () => {
+  disconnectWallet();
+});
+
+document.addEventListener('click', (e) => {
+  const wrap = document.getElementById('wallet-menu-wrap');
+  if (wrap && !wrap.contains(e.target)) {
+    closeWalletDropdown();
+  }
+});
 
 // ---------- Network switch/add ----------
 async function ensureChain(entry) {
@@ -435,6 +568,7 @@ async function sendMintTx(entry) {
     params: [{ from: activeAccount, to: entry.address, data }]
   });
   markMinted(entry, txHash);
+  trackWalletEvent('mint', { chainId: entry.chainId, contractId: entry.contractId, txHash });
   return txHash;
 }
 
@@ -1084,6 +1218,7 @@ function initSeasonalSnow() {
 }
 
 initSeasonalSnow();
+restoreWalletConnection();
 
 loadData().then(() => {
   render();

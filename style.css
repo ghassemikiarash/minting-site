@@ -1193,3 +1193,57 @@ code {
 .catalog-hidden {
   margin-top: 20px;
 }
+
+/* ---------- Wallet Dropdown ---------- */
+.wallet-menu-wrap {
+  position: relative;
+}
+.wallet-dropdown {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  min-width: 190px;
+  padding: 6px;
+  background: var(--panel);
+  border: 1px solid var(--line-strong);
+  border-radius: 12px;
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.48);
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.wallet-dropdown[hidden] {
+  display: none;
+}
+.wallet-dropdown-addr {
+  padding: 8px 10px 6px;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  color: var(--cream-dim);
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 4px;
+}
+.wallet-dropdown-item {
+  width: 100%;
+  text-align: left;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--cream);
+  font-family: var(--font-sans);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 0.16s ease, color 0.16s ease;
+}
+.wallet-dropdown-item:hover {
+  background: rgba(255, 255, 255, 0.06);
+}
+.wallet-dropdown-item.danger {
+  color: #f39c9c;
+}
+.wallet-dropdown-item.danger:hover {
+  background: rgba(243, 156, 156, 0.12);
+}
