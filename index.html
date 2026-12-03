@@ -100,6 +100,21 @@
 
       <div class="catalog" id="catalog-grid"></div>
       <p class="empty-note" id="catalog-empty" style="display:none">No collections match your search</p>
+
+      <div class="catalog-divider" id="catalog-ended-divider" style="display:none">
+        <span class="catalog-divider-line" aria-hidden="true"></span>
+        <span class="catalog-divider-label">Closed Collections · 24h Archive</span>
+        <span class="catalog-divider-line" aria-hidden="true"></span>
+      </div>
+      <div class="catalog catalog-ended" id="catalog-ended-grid" style="display:none"></div>
+
+      <div class="hidden-section" id="catalog-hidden-section" style="display:none">
+        <button type="button" class="hidden-toggle-btn" id="hidden-toggle-btn" aria-expanded="false">
+          <span class="hidden-toggle-title">Hidden · Minted (<span id="hidden-count">0</span>)</span>
+          <span class="hidden-toggle-arrow" aria-hidden="true">▾</span>
+        </button>
+        <div class="catalog catalog-hidden" id="catalog-hidden-grid" style="display:none"></div>
+      </div>
     </section>
 
   </main>

@@ -1128,3 +1128,68 @@ code {
   pointer-events: none;
   z-index: 9999;
 }
+
+/* ---------- Closed Divider & Archive Grid ---------- */
+.catalog-divider {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin: 44px 0 26px;
+}
+.catalog-divider-line {
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--line-strong), transparent);
+}
+.catalog-divider-label {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--cream-dim);
+  white-space: nowrap;
+}
+.catalog-card.is-ended,
+.catalog-card.is-minted {
+  opacity: 0.78;
+}
+.catalog-card.is-ended img,
+.catalog-card.is-minted img {
+  filter: saturate(0.75);
+}
+
+/* ---------- Hidden (Minted) Section ---------- */
+.hidden-section {
+  margin-top: 38px;
+  padding-top: 22px;
+  border-top: 1px dashed var(--line);
+}
+.hidden-toggle-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 16px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--cream-dim);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  transition: border-color 0.2s ease, color 0.2s ease, background 0.2s ease;
+}
+.hidden-toggle-btn:hover {
+  border-color: var(--line-strong);
+  color: var(--cream);
+}
+.hidden-toggle-arrow {
+  display: inline-block;
+  transition: transform 0.2s ease;
+}
+.hidden-toggle-btn[aria-expanded="true"] .hidden-toggle-arrow {
+  transform: rotate(180deg);
+}
+.catalog-hidden {
+  margin-top: 20px;
+}

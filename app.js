@@ -41,8 +41,9 @@ function shortAddress(addr) {
   return addr ? `${addr.slice(0, 6)}…${addr.slice(-4)}` : '';
 }
 
-// ---------- 48h Mint Window & Browser Mint Memory ----------
-const MINT_WINDOW_MS = 48 * 60 * 60 * 1000;
+// ---------- 24h Live Mint + 24h Closed Archive (48h Total Visibility) ----------
+const MINT_WINDOW_MS = 24 * 60 * 60 * 1000;
+const ARCHIVE_WINDOW_MS = 24 * 60 * 60 * 1000;
 const STORAGE_WINDOWS_KEY = 'vault_mint_windows_v1';
 const STORAGE_MINTED_KEY = 'vault_minted_lots_v1';
 
@@ -61,6 +62,10 @@ function writeStorageJson(key, obj) {
   }
 }
 
+function getEntryStartMs(entry) {
+  return entry.mintStart ? new Date(entry.mintStart).getTime() : 0;
+}
+
 function getEntryDeadline(entry) {
   if (entry.mintEnd) return new Date(entry.mintEnd).getTime();
   if (entry.mintStart) return new Date(entry.mintStart).getTime() + MINT_WINDOW_MS;
@@ -72,29 +77,59 @@ function getEntryDeadline(entry) {
   return windows[entry.contractId];
 }
 
+function getEntryVisibleUntil(entry) {
+  if (entry.visibleUntil) return new Date(entry.visibleUntil).getTime();
+  return getEntryDeadline(entry) + ARCHIVE_WINDOW_MS;
+}
+
+function getEntryPhase(entry, now = Date.now()) {
+  if (entry.mintStart && now < getEntryStartMs(entry)) return 'upcoming';
+  if (now >= getEntryVisibleUntil(entry)) return 'vanished';
+  if (now >= getEntryDeadline(entry)) return 'closed';
+  return 'active';
+}
+
+function isEntryVisible(entry, now = Date.now()) {
+  const phase = getEntryPhase(entry, now);
+  return phase === 'active' || phase === 'closed';
+}
+
 function getRemainingMs(entry) {
   return Math.max(0, getEntryDeadline(entry) - Date.now());
 }
 
+function getArchiveRemainingMs(entry) {
+  return Math.max(0, getEntryVisibleUntil(entry) - Date.now());
+}
+
 function isWindowExpired(entry) {
-  return getRemainingMs(entry) <= 0;
+  return getEntryPhase(entry) !== 'active';
+}
+
+function formatDurationCompact(ms) {
+  const totalSec = Math.max(0, Math.floor(ms / 1000));
+  const hours = Math.floor(totalSec / 3600);
+  const mins = Math.floor((totalSec % 3600) / 60);
+  if (hours >= 1) return `${hours}h ${String(mins).padStart(2, '0')}m`;
+  const secs = totalSec % 60;
+  return `${mins}m ${String(secs).padStart(2, '0')}s`;
 }
 
 function formatRemaining(ms) {
   if (ms <= 0) return 'Mint Closed';
-  const totalSec = Math.floor(ms / 1000);
-  const hours = Math.floor(totalSec / 3600);
-  const mins = Math.floor((totalSec % 3600) / 60);
-  if (hours >= 1) return `${hours}h ${String(mins).padStart(2, '0')}m left`;
-  const secs = totalSec % 60;
-  return `${mins}m ${String(secs).padStart(2, '0')}s left`;
+  return `${formatDurationCompact(ms)} left`;
+}
+
+function formatClosedRemaining(ms) {
+  if (ms <= 0) return 'Expired';
+  return `Closed · ${formatDurationCompact(ms)}`;
 }
 
 function getMintedRecord(entry) {
   const minted = readStorageJson(STORAGE_MINTED_KEY);
   const rec = minted[entry.contractId];
   if (!rec) return null;
-  const deadline = rec.expiresAt || getEntryDeadline(entry);
+  const deadline = rec.expiresAt || getEntryVisibleUntil(entry);
   if (Date.now() >= deadline) {
     delete minted[entry.contractId];
     writeStorageJson(STORAGE_MINTED_KEY, minted);
@@ -111,7 +146,7 @@ function markMinted(entry, txHash) {
   const minted = readStorageJson(STORAGE_MINTED_KEY);
   minted[entry.contractId] = {
     mintedAt: Date.now(),
-    expiresAt: getEntryDeadline(entry),
+    expiresAt: getEntryVisibleUntil(entry),
     txHash: txHash || ''
   };
   writeStorageJson(STORAGE_MINTED_KEY, minted);
@@ -344,7 +379,7 @@ function syncMintButtonState(entry) {
   }
   if (expired) {
     mintActionBtn.disabled = true;
-    mintActionBtn.textContent = 'Minting Closed (48h Ended)';
+    mintActionBtn.textContent = 'Minting Closed (24h Ended)';
     return;
   }
 
@@ -428,7 +463,7 @@ async function mint(entry) {
     const txHash = await sendMintTx(entry);
     statusEl.className = 'mint-status success';
     statusEl.innerHTML = entry.explorerUrl
-      ? `Submitted — <a href="${entry.explorerUrl}/tx/${txHash}" target="_blank" rel="noopener">view transaction on ${entry.networkName} Explorer ↗</a> (hidden from catalog for this 48h window)`
+      ? `Submitted — <a href="${entry.explorerUrl}/tx/${txHash}" target="_blank" rel="noopener">view transaction on ${entry.networkName} Explorer ↗</a> (moved to Hidden)`
       : `Submitted — ${txHash}`;
   } catch (err) {
     statusEl.className = 'mint-status error';
@@ -457,7 +492,8 @@ async function mintFromCard(entry, btn) {
     btn.textContent = 'Minting…';
     showToast('Confirm the transaction in your wallet…');
     await sendMintTx(entry);
-    showToast(`Minted ${entry.title}!`);
+    showToast(`Minted ${entry.title}! Moved to Hidden`);
+    renderCatalog();
   } catch (err) {
     showToast(err?.message || 'Something went wrong sending that transaction');
     btn.disabled = false;
@@ -568,9 +604,10 @@ function renderPage(sectionId) {
   });
 
   if (sectionId === 'contracts' && SITE_DATA?.entries) {
+    const visible = SITE_DATA.entries.filter((e) => isEntryVisible(e));
     const byNetwork = selectedNetwork === 'all'
-      ? SITE_DATA.entries
-      : SITE_DATA.entries.filter((e) => String(e.chainId) === selectedNetwork);
+      ? visible
+      : visible.filter((e) => String(e.chainId) === selectedNetwork);
     renderContractsTable(byNetwork);
   }
   window.scrollTo({ top: 0, behavior: 'instant' });
@@ -583,68 +620,96 @@ function getNetworkThemeClass(chainId) {
   return 'net-default';
 }
 
-function renderCatalogCards(entries) {
-  const grid = document.getElementById('catalog-grid');
-  const emptyNote = document.getElementById('catalog-empty');
-  grid.innerHTML = '';
-  emptyNote.style.display = entries.length ? 'none' : '';
+let hiddenSectionOpen = false;
 
-  entries.forEach((entry, cardIdx) => {
-    const idx = SITE_DATA.entries.indexOf(entry);
-    const remMs = getRemainingMs(entry);
-    const expired = remMs <= 0;
-    const card = document.createElement('article');
-    card.className = 'catalog-card';
-    card.dataset.contractId = entry.contractId;
-    card.tabIndex = 0;
-    card.setAttribute('role', 'link');
-    card.setAttribute('aria-label', `${entry.title} — inspect details`);
-    card.style.setProperty('--stagger', String(cardIdx));
-    card.innerHTML = `
-      <div class="card-top">
-        <span class="lot-number">Lot ${String(idx + 1).padStart(3, '0')}</span>
-        <div class="card-top-meta">
-          <span class="window-pill ${expired ? 'ended' : ''}" data-window-id="${entry.contractId}">${formatRemaining(remMs)}</span>
-          <span class="symbol-badge">${entry.symbol}</span>
-        </div>
-      </div>
-      ${entry.imageFile ? `<img src="assets/${entry.imageFile}" alt="${entry.title}" loading="lazy" />` : ''}
-      <span class="card-title">${entry.title}</span>
-      <span class="card-desc">${entry.description || `Verified on-chain collectible on ${entry.networkName}.`}</span>
-      <div class="card-footer">
-        <button type="button" class="card-net-btn ${getNetworkThemeClass(entry.chainId)}" title="Filter by ${entry.networkName}">
-          <span class="net-dot" aria-hidden="true"></span>
-          <span>${entry.networkName}</span>
-        </button>
-        <button type="button" class="card-mint-btn" ${expired ? 'disabled' : ''}>${expired ? 'Closed' : 'Mint'}</button>
-      </div>
-    `;
+function createCatalogCard(entry, cardIdx, state) {
+  const idx = SITE_DATA.entries.indexOf(entry);
+  const isMinted = state === 'minted';
+  const isClosed = state === 'closed';
+  const remMs = getRemainingMs(entry);
+  const archiveMs = getArchiveRemainingMs(entry);
 
-    card.addEventListener('click', (e) => {
-      if (e.target.closest('button, a')) return;
+  let badgeAttr = `data-window-id="${entry.contractId}"`;
+  let badgeClass = 'window-pill';
+  let badgeText = formatRemaining(remMs);
+  let btnText = 'Mint';
+  let btnDisabled = false;
+
+  if (isMinted) {
+    badgeAttr = `data-archive-id="${entry.contractId}"`;
+    badgeClass = 'window-pill ended';
+    badgeText = 'Minted';
+    btnText = 'Minted';
+    btnDisabled = true;
+  } else if (isClosed) {
+    badgeAttr = `data-archive-id="${entry.contractId}"`;
+    badgeClass = 'window-pill ended';
+    badgeText = formatClosedRemaining(archiveMs);
+    btnText = 'Closed';
+    btnDisabled = true;
+  }
+
+  const card = document.createElement('article');
+  card.className = `catalog-card${isClosed ? ' is-ended' : ''}${isMinted ? ' is-minted' : ''}`;
+  card.dataset.contractId = entry.contractId;
+  card.tabIndex = 0;
+  card.setAttribute('role', 'link');
+  card.setAttribute('aria-label', `${entry.title} — inspect details`);
+  card.style.setProperty('--stagger', String(cardIdx));
+  card.innerHTML = `
+    <div class="card-top">
+      <span class="lot-number">Lot ${String(idx + 1).padStart(3, '0')}</span>
+      <div class="card-top-meta">
+        <span class="${badgeClass}" ${badgeAttr}>${badgeText}</span>
+        <span class="symbol-badge">${entry.symbol}</span>
+      </div>
+    </div>
+    ${entry.imageFile ? `<img src="assets/${entry.imageFile}" alt="${entry.title}" loading="lazy" />` : ''}
+    <span class="card-title">${entry.title}</span>
+    <span class="card-desc">${entry.description || `Verified on-chain collectible on ${entry.networkName}.`}</span>
+    <div class="card-footer">
+      <button type="button" class="card-net-btn ${getNetworkThemeClass(entry.chainId)}" title="Filter by ${entry.networkName}">
+        <span class="net-dot" aria-hidden="true"></span>
+        <span>${entry.networkName}</span>
+      </button>
+      <button type="button" class="card-mint-btn" ${btnDisabled ? 'disabled' : ''}>${btnText}</button>
+    </div>
+  `;
+
+  card.addEventListener('click', (e) => {
+    if (e.target.closest('button, a')) return;
+    location.hash = `#/piece/${entry.contractId}`;
+  });
+  card.addEventListener('keydown', (e) => {
+    if (e.target !== card) return;
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
       location.hash = `#/piece/${entry.contractId}`;
-    });
-    card.addEventListener('keydown', (e) => {
-      if (e.target !== card) return;
-      if (e.key === 'Enter' || e.key === ' ') {
-        e.preventDefault();
-        location.hash = `#/piece/${entry.contractId}`;
-      }
-    });
+    }
+  });
 
-    card.querySelector('.card-net-btn').addEventListener('click', (e) => {
-      e.stopPropagation();
-      const next = selectedNetwork === String(entry.chainId) ? 'all' : String(entry.chainId);
-      setSelectedNetwork(next);
-    });
+  card.querySelector('.card-net-btn').addEventListener('click', (e) => {
+    e.stopPropagation();
+    const next = selectedNetwork === String(entry.chainId) ? 'all' : String(entry.chainId);
+    setSelectedNetwork(next);
+  });
 
-    const mintBtn = card.querySelector('.card-mint-btn');
+  const mintBtn = card.querySelector('.card-mint-btn');
+  if (!btnDisabled) {
     mintBtn.addEventListener('click', (e) => {
       e.stopPropagation();
       mintFromCard(entry, mintBtn);
     });
+  }
 
-    grid.appendChild(card);
+  return card;
+}
+
+function renderCardList(gridEl, entries, state) {
+  if (!gridEl) return;
+  gridEl.innerHTML = '';
+  entries.forEach((entry, cardIdx) => {
+    gridEl.appendChild(createCatalogCard(entry, cardIdx, state));
   });
 }
 
@@ -682,41 +747,91 @@ function renderCatalog() {
   document.getElementById('view-page').style.display = 'none';
   document.getElementById('view-piece').style.display = 'none';
 
+  const now = Date.now();
+  const visibleAll = SITE_DATA.entries.filter((e) => isEntryVisible(e, now));
   const byNetwork = selectedNetwork === 'all'
-    ? SITE_DATA.entries
-    : SITE_DATA.entries.filter((e) => String(e.chainId) === selectedNetwork);
-
-  const visibleEntries = byNetwork.filter((e) => !isMintedHidden(e));
-  const metricCount = document.getElementById('metric-count');
-  if (metricCount) metricCount.textContent = String(visibleEntries.length);
+    ? visibleAll
+    : visibleAll.filter((e) => String(e.chainId) === selectedNetwork);
 
   const query = (document.getElementById('catalog-search')?.value || '').trim().toLowerCase();
   const filtered = query
-    ? visibleEntries.filter((e) =>
+    ? byNetwork.filter((e) =>
         e.title.toLowerCase().includes(query) ||
         e.symbol.toLowerCase().includes(query) ||
         (e.description || '').toLowerCase().includes(query)
       )
-    : visibleEntries;
+    : byNetwork;
 
+  const activeEntries = [];
+  const closedEntries = [];
+  const hiddenEntries = [];
+
+  filtered.forEach((e) => {
+    if (isMintedHidden(e)) {
+      hiddenEntries.push(e);
+    } else if (getEntryPhase(e, now) === 'closed') {
+      closedEntries.push(e);
+    } else {
+      activeEntries.push(e);
+    }
+  });
+
+  const metricCount = document.getElementById('metric-count');
+  if (metricCount) metricCount.textContent = String(byNetwork.filter((e) => !isMintedHidden(e)).length);
+
+  const activeGrid = document.getElementById('catalog-grid');
   const emptyNote = document.getElementById('catalog-empty');
+  const endedDivider = document.getElementById('catalog-ended-divider');
+  const endedGrid = document.getElementById('catalog-ended-grid');
+  const hiddenSection = document.getElementById('catalog-hidden-section');
+  const hiddenCount = document.getElementById('hidden-count');
+  const hiddenGrid = document.getElementById('catalog-hidden-grid');
+  const hiddenToggle = document.getElementById('hidden-toggle-btn');
+
+  renderCardList(activeGrid, activeEntries, 'active');
+
   if (emptyNote) {
     const netObj = getAvailableNetworks().find((n) => n.key === selectedNetwork);
-    if (byNetwork.length === 0 && netObj) {
-      emptyNote.textContent = `No collections deployed on ${netObj.fullName} yet`;
-    } else if (visibleEntries.length === 0) {
-      emptyNote.textContent = 'All collections have been minted for the current 48-hour window';
-    } else {
-      emptyNote.textContent = 'No collections match your search';
+    const showEmpty = activeEntries.length === 0 && closedEntries.length === 0;
+    emptyNote.style.display = showEmpty ? '' : 'none';
+    if (showEmpty) {
+      if (byNetwork.length === 0 && netObj) {
+        emptyNote.textContent = `No collections deployed on ${netObj.fullName} yet`;
+      } else if (hiddenEntries.length > 0 && !query) {
+        emptyNote.textContent = 'All live collections have been minted — check Hidden below';
+      } else {
+        emptyNote.textContent = 'No collections match your search';
+      }
     }
   }
-  renderCatalogCards(filtered);
+
+  if (endedDivider && endedGrid) {
+    const hasClosed = closedEntries.length > 0;
+    endedDivider.style.display = hasClosed ? '' : 'none';
+    endedGrid.style.display = hasClosed ? '' : 'none';
+    if (hasClosed) renderCardList(endedGrid, closedEntries, 'closed');
+    else endedGrid.innerHTML = '';
+  }
+
+  if (hiddenSection && hiddenGrid && hiddenCount && hiddenToggle) {
+    const hasHidden = hiddenEntries.length > 0;
+    hiddenSection.style.display = hasHidden ? '' : 'none';
+    hiddenCount.textContent = String(hiddenEntries.length);
+    hiddenToggle.setAttribute('aria-expanded', String(hiddenSectionOpen));
+    hiddenGrid.style.display = hasHidden && hiddenSectionOpen ? '' : 'none';
+    if (hasHidden) renderCardList(hiddenGrid, hiddenEntries, 'minted');
+    else hiddenGrid.innerHTML = '';
+  }
+
   renderContractsTable(byNetwork);
 }
 
 function renderPiece(contractId) {
   const entry = SITE_DATA.entries.find((e) => e.contractId === contractId);
-  if (!entry) { location.hash = '#/'; return; }
+  if (!entry || !isEntryVisible(entry)) {
+    location.hash = '#/';
+    return;
+  }
   currentPieceEntry = entry;
   document.getElementById('view-catalog').style.display = 'none';
   document.getElementById('view-page').style.display = 'none';
@@ -754,7 +869,7 @@ function renderPiece(contractId) {
       : 'Already minted in this browser during the 48-hour window';
   } else if (isWindowExpired(entry)) {
     statusEl.className = 'mint-status error';
-    statusEl.textContent = 'The 48-hour minting window for this collection has ended';
+    statusEl.textContent = 'The 24-hour minting window for this collection has ended';
   } else {
     statusEl.textContent = '';
     statusEl.className = 'mint-status';
@@ -766,26 +881,78 @@ function renderPiece(contractId) {
 
 setInterval(() => {
   if (!SITE_DATA) return;
+  const now = Date.now();
+
+  if (currentPieceEntry) {
+    if (!isEntryVisible(currentPieceEntry, now)) {
+      location.hash = '#/';
+      return;
+    }
+    const pieceWindowEl = document.getElementById('piece-window');
+    if (pieceWindowEl) {
+      pieceWindowEl.textContent = isWindowExpired(currentPieceEntry)
+        ? formatClosedRemaining(getArchiveRemainingMs(currentPieceEntry))
+        : formatRemaining(getRemainingMs(currentPieceEntry));
+    }
+    syncMintButtonState(currentPieceEntry);
+    return;
+  }
+
+  const catalogView = document.getElementById('view-catalog');
+  if (!catalogView || catalogView.style.display === 'none') return;
+
+  let needsRerender = false;
   document.querySelectorAll('[data-window-id]').forEach((el) => {
     const entry = SITE_DATA.entries.find((e) => e.contractId === el.dataset.windowId);
     if (!entry) return;
-    const remMs = getRemainingMs(entry);
-    el.textContent = formatRemaining(remMs);
-    el.classList.toggle('ended', remMs <= 0);
-    const cardBtn = el.closest('.catalog-card')?.querySelector('.card-mint-btn');
-    if (cardBtn && remMs <= 0) {
-      cardBtn.disabled = true;
-      cardBtn.textContent = 'Closed';
+    if (getEntryPhase(entry, now) !== 'active') {
+      needsRerender = true;
+      return;
+    }
+    el.textContent = formatRemaining(getRemainingMs(entry));
+  });
+
+  document.querySelectorAll('[data-archive-id]').forEach((el) => {
+    const entry = SITE_DATA.entries.find((e) => e.contractId === el.dataset.archiveId);
+    if (!entry) return;
+    if (!isEntryVisible(entry, now)) {
+      needsRerender = true;
+      return;
+    }
+    if (!isMintedHidden(entry)) {
+      el.textContent = formatClosedRemaining(getArchiveRemainingMs(entry));
     }
   });
-  if (currentPieceEntry) {
-    const pieceWindowEl = document.getElementById('piece-window');
-    if (pieceWindowEl) pieceWindowEl.textContent = formatRemaining(getRemainingMs(currentPieceEntry));
-    syncMintButtonState(currentPieceEntry);
-  }
-}, 15000);
 
-// ---------- Search, Copy & Smooth Section Navigation ----------
+  // Also check if a new daily batch just reached its mintStart
+  if (!needsRerender) {
+    const renderedIds = new Set(
+      Array.from(document.querySelectorAll('.catalog-card')).map((c) => c.dataset.contractId)
+    );
+    for (const entry of SITE_DATA.entries) {
+      if (getEntryPhase(entry, now) === 'active' && !isMintedHidden(entry) && !renderedIds.has(entry.contractId)) {
+        if (selectedNetwork === 'all' || String(entry.chainId) === selectedNetwork) {
+          const q = (document.getElementById('catalog-search')?.value || '').trim().toLowerCase();
+          if (!q || entry.title.toLowerCase().includes(q) || entry.symbol.toLowerCase().includes(q)) {
+            needsRerender = true;
+            break;
+          }
+        }
+      }
+    }
+  }
+
+  if (needsRerender) renderCatalog();
+}, 1000);
+
+// ---------- Hidden Section Toggle, Search, Copy & Smooth Section Navigation ----------
+document.getElementById('hidden-toggle-btn')?.addEventListener('click', () => {
+  hiddenSectionOpen = !hiddenSectionOpen;
+  const btn = document.getElementById('hidden-toggle-btn');
+  const grid = document.getElementById('catalog-hidden-grid');
+  if (btn) btn.setAttribute('aria-expanded', String(hiddenSectionOpen));
+  if (grid) grid.style.display = hiddenSectionOpen ? '' : 'none';
+});
 document.getElementById('catalog-search')?.addEventListener('input', () => {
   const hash = location.hash || '#/';
   if (!hash.startsWith('#/piece/') && !SECTION_ROUTES[hash]) renderCatalog();
