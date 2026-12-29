@@ -5,6 +5,74 @@
   const NATIVE_LIFI = '0x0000000000000000000000000000000000000000';
   const METRIC_ROUTER = '0x02201E6f13c41506c7Bb635d7543F98826229aB7';
   const METRIC_EXACT_INPUT_SINGLE_SELECTOR = '0x865f5093';
+  const SAVED_LOOPS_KEY = 'mintin.savedLoops.v1';
+
+  function loadSavedLoopsMap() {
+    try {
+      const raw = localStorage.getItem(SAVED_LOOPS_KEY);
+      return raw ? JSON.parse(raw) : {};
+    } catch {
+      return {};
+    }
+  }
+
+  function saveHealthyLoop(scopeKey, startTok, stocks) {
+    if (!stocks || !stocks.length) return;
+    try {
+      const all = loadSavedLoopsMap();
+      all[scopeKey] = {
+        startAddr: startTok?.address || '',
+        startSymbol: startTok?.symbol || '',
+        stocks: stocks.map((s) => ({
+          address: s.address,
+          symbol: s.symbol,
+          name: s.name || s.symbol,
+          decimals: Number(s.decimals ?? 18)
+        })),
+        updatedAt: Date.now()
+      };
+      localStorage.setItem(SAVED_LOOPS_KEY, JSON.stringify(all));
+    } catch {}
+  }
+
+  function getSavedLoop(scopeKey) {
+    const all = loadSavedLoopsMap();
+    const item = all[scopeKey];
+    return item && Array.isArray(item.stocks) && item.stocks.length ? item : null;
+  }
+
+  function deleteSavedLoop(scopeKey) {
+    try {
+      const all = loadSavedLoopsMap();
+      delete all[scopeKey];
+      localStorage.setItem(SAVED_LOOPS_KEY, JSON.stringify(all));
+    } catch {}
+  }
+
+  function renderSavedLoopSelector(kind) {
+    const isInk = kind === 'ink';
+    const scopeKey = isInk ? 'ink:57073' : `metric:${metricLoop.chainId}`;
+    const row = document.getElementById(isInk ? 'inkSavedRow' : 'metricSavedRow');
+    const sel = document.getElementById(isInk ? 'inkSavedSelect' : 'metricSavedSelect');
+    if (!row || !sel) return;
+
+    const saved = getSavedLoop(scopeKey);
+    const prevVal = sel.value;
+    if (!saved) {
+      row.style.display = 'none';
+      sel.innerHTML = `<option value="auto">${isInk ? 'Auto (All Ink xStocks)' : 'Auto (Discover pools)'}</option>`;
+      sel.value = 'auto';
+      return;
+    }
+
+    const preview = saved.stocks.map((s) => s.symbol).slice(0, 4).join(', ') + (saved.stocks.length > 4 ? ` +${saved.stocks.length - 4}` : '');
+    sel.innerHTML = `
+      <option value="auto">${isInk ? 'Auto (All Ink xStocks)' : 'Auto (Discover pools)'}</option>
+      <option value="saved">Saved (${saved.stocks.length}: ${preview})</option>
+    `;
+    sel.value = prevVal === 'saved' ? 'saved' : 'auto';
+    row.style.display = 'flex';
+  }
 
   const SWAP_CHAINS = {
     8453: {
@@ -1137,6 +1205,7 @@
     document.querySelectorAll('#metricLoopNetPills .loop-net-btn').forEach((b) => {
       b.classList.toggle('active', Number(b.dataset.chain) === metricLoop.chainId);
     });
+    renderSavedLoopSelector('metric');
 
     if (!metricLoop.cache.has(metricLoop.chainId)) {
       loopSetStatus(`Fetching live Metric pools on ${SWAP_CHAINS[metricLoop.chainId].shortName}...`);
@@ -1276,7 +1345,11 @@
       }
     }
 
-    const targets = orderedTargets.slice(0, Math.min(metricLoop.tokenCount, orderedTargets.length));
+    const savedSel = document.getElementById('metricSavedSelect');
+    const saved = savedSel?.value === 'saved' ? getSavedLoop(`metric:${metricLoop.chainId}`) : null;
+    const targets = saved
+      ? saved.stocks.map((s) => tokens.get(s.address.toLowerCase()) || s)
+      : orderedTargets.slice(0, Math.min(metricLoop.tokenCount, orderedTargets.length));
     const hops = [];
     let cur = startTok;
 
@@ -1510,6 +1583,24 @@
         hop.note = 'Done';
         metricLoop.currentIdx = i + 1;
         renderMetricLoopMap();
+
+        // Persist confirmed healthy stock tokens in this Metric run
+        const confirmedStocks = [];
+        const seenStocks = new Set();
+        metricLoop.hops.forEach((h) => {
+          if (h.status === 'done' && h.txHash) {
+            [h.tokenIn, h.tokenOut].forEach((t) => {
+              if (!t || t.address.toLowerCase() === startTok.address.toLowerCase()) return;
+              if (!isStockSymbol(t.symbol)) return;
+              const k = t.address.toLowerCase();
+              if (!seenStocks.has(k)) { seenStocks.add(k); confirmedStocks.push(t); }
+            });
+          }
+        });
+        if (confirmedStocks.length) {
+          saveHealthyLoop(`metric:${metricLoop.chainId}`, startTok, confirmedStocks);
+          renderSavedLoopSelector('metric');
+        }
       }
 
       if (metricLoop.currentIdx >= metricLoop.hops.length) {
@@ -1565,6 +1656,7 @@
   }
 
   async function loadInkStocksForLoop() {
+    renderSavedLoopSelector('ink');
     if (!inkLoop.loaded) {
       inkLoopSetStatus('Loading Ink xStocks...');
       await loadTokensForChain(57073);
@@ -1624,7 +1716,11 @@
         if (!seen.has(s.address.toLowerCase())) pool.push(s);
       });
     }
-    const targets = pool.slice(0, Math.min(inkLoop.tokenCount, pool.length));
+    const savedSel = document.getElementById('inkSavedSelect');
+    const saved = savedSel?.value === 'saved' ? getSavedLoop('ink:57073') : null;
+    const targets = saved
+      ? [...saved.stocks]
+      : pool.slice(0, Math.min(inkLoop.tokenCount, pool.length));
     const hops = [];
 
     // Always route via Start Token hub (Start -> Stock -> Start) to avoid illiquid direct StockA -> StockB pools
@@ -1846,6 +1942,23 @@
         hop.note = `Done (${agg.toUpperCase()})`;
         inkLoop.currentIdx = i + 1;
         renderInkLoopMap();
+
+        // Persist confirmed healthy (non-skipped) Ink stocks
+        const confirmedStocks = [];
+        const seenStocks = new Set();
+        inkLoop.hops.forEach((h) => {
+          if (h.status === 'done' && h.txHash) {
+            const st = h.kind === 'buy' ? h.tokenOut : h.tokenIn;
+            if (st && st.address.toLowerCase() !== startTok.address.toLowerCase()) {
+              const k = st.address.toLowerCase();
+              if (!seenStocks.has(k)) { seenStocks.add(k); confirmedStocks.push(st); }
+            }
+          }
+        });
+        if (confirmedStocks.length) {
+          saveHealthyLoop('ink:57073', startTok, confirmedStocks);
+          renderSavedLoopSelector('ink');
+        }
       }
 
       if (inkLoop.currentIdx >= inkLoop.hops.length) {
@@ -1982,6 +2095,12 @@
     document.getElementById('loopStocksOnly')?.addEventListener('change', rebuildMetricLoop);
     document.getElementById('loopReturnStart')?.addEventListener('change', rebuildMetricLoop);
     document.getElementById('loopSkipLowLiq')?.addEventListener('change', rebuildMetricLoop);
+    document.getElementById('metricSavedSelect')?.addEventListener('change', rebuildMetricLoop);
+    document.getElementById('metricSavedClearBtn')?.addEventListener('click', () => {
+      deleteSavedLoop(`metric:${metricLoop.chainId}`);
+      renderSavedLoopSelector('metric');
+      rebuildMetricLoop();
+    });
     document.getElementById('loopStartBtn')?.addEventListener('click', startMetricAutoLoop);
     document.getElementById('loopStopBtn')?.addEventListener('click', () => {
       metricLoop.stopRequested = true;
@@ -2013,6 +2132,12 @@
     });
     document.getElementById('inkLoopReturnStart')?.addEventListener('change', rebuildInkLoop);
     document.getElementById('inkLoopShuffle')?.addEventListener('change', rebuildInkLoop);
+    document.getElementById('inkSavedSelect')?.addEventListener('change', rebuildInkLoop);
+    document.getElementById('inkSavedClearBtn')?.addEventListener('click', () => {
+      deleteSavedLoop('ink:57073');
+      renderSavedLoopSelector('ink');
+      rebuildInkLoop();
+    });
     document.getElementById('inkLoopStartBtn')?.addEventListener('click', startInkAutoLoop);
     document.getElementById('inkLoopStopBtn')?.addEventListener('click', () => {
       inkLoop.stopRequested = true;
@@ -2024,6 +2149,8 @@
     initSwapModule();
     updateSwapCta();
     refreshSwapBalances();
+    renderSavedLoopSelector('metric');
+    renderSavedLoopSelector('ink');
     if (swapState.subMode === 'metric-loop') loadMetricPools(metricLoop.chainId);
     if (swapState.subMode === 'ink-loop') loadInkStocksForLoop();
   };
