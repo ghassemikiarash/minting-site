@@ -261,6 +261,15 @@
             <input type="checkbox" id="loopSkipLowLiq" checked />
             <span>Skip low-liquidity pools (&lt; $100K/24h) for amounts ≥ $10</span>
           </label>
+          <div class="loop-guard-row">
+            <span>Max allowed impact / loss per hop</span>
+            <select id="metricMaxLossSelect" class="loop-guard-select">
+              <option value="1">1%</option>
+              <option value="2" selected>2% (Safe)</option>
+              <option value="3">3%</option>
+              <option value="5">5%</option>
+            </select>
+          </div>
           <div id="loopLiquidityNote" class="loop-note"></div>
 
           <div class="loop-progress-wrap">
@@ -317,6 +326,15 @@
             <input type="checkbox" id="inkLoopShuffle" />
             <span>Randomize stock order on each build</span>
           </label>
+          <div class="loop-guard-row">
+            <span>Max round-trip loss guard (auto-skips illiquid pools)</span>
+            <select id="inkMaxLossSelect" class="loop-guard-select">
+              <option value="1">1%</option>
+              <option value="2" selected>2% (Safe)</option>
+              <option value="3">3%</option>
+              <option value="5">5%</option>
+            </select>
+          </div>
           <div id="inkLoopNote" class="loop-note"></div>
 
           <div class="loop-progress-wrap">

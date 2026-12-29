@@ -134,24 +134,25 @@
   ]);
 
   const INK_CURATED_STOCKS = [
-    { symbol: 'NVDAx', name: 'NVIDIA xStock', address: '0xc845b2894dBddd03858fd2D643B4eF725fE0849d', decimals: 18 },
+    // Deepest verified liquidity pools on Ink first
     { symbol: 'AAPLx', name: 'Apple xStock', address: '0x9d275685dC284C8eB1C79f6ABA7a63Dc75ec890a', decimals: 18 },
     { symbol: 'TSLAx', name: 'Tesla xStock', address: '0x8aD3c73F833d3F9A523aB01476625F269aEB7Cf0', decimals: 18 },
+    { symbol: 'SPCXx', name: 'SpaceX xStock', address: '0x68fa48B1C2FE52b3D776E1953e0E782b5044Ce28', decimals: 18 },
     { symbol: 'SPYx', name: 'SP500 xStock', address: '0x90A2a4c76b5D8c0bc892A69EA28Aa775a8f2dD48', decimals: 18 },
     { symbol: 'QQQx', name: 'Nasdaq xStock', address: '0xa753A7395cAe905Cd615Da0B82A53E0560f250af', decimals: 18 },
-    { symbol: 'GOOGLx', name: 'Alphabet xStock', address: '0xe92f673Ca36C5E2Efd2DE7628f815f84807e803F', decimals: 18 },
+    { symbol: 'NVDAx', name: 'NVIDIA xStock', address: '0xc845b2894dBddd03858fd2D643B4eF725fE0849d', decimals: 18 },
+    { symbol: 'MSTRx', name: 'MicroStrategy xStock', address: '0xAE2f842EF90C0d5213259Ab82639D5BBF649b08E', decimals: 18 },
+    { symbol: 'ANTx', name: 'Anthropic xStock', address: '0x909369940f22dC1c143aC78753A33f41597138B1', decimals: 18 },
     { symbol: 'METAx', name: 'Meta xStock', address: '0x96702be57Cd9777f835117a809C7124fe4ec989A', decimals: 18 },
     { symbol: 'AMZNx', name: 'Amazon.com xStock', address: '0x3557Ba345B01EFa20A1bdDC61F573BFD87195081', decimals: 18 },
     { symbol: 'MSFTx', name: 'Microsoft xStock', address: '0x5621737f42dAE558b81269FcB9E9E70c19Aa6b35', decimals: 18 },
-    { symbol: 'COINx', name: 'Coinbase xStock', address: '0x364f210f430eC2448Fc68A49203040F6124096F0', decimals: 18 },
     { symbol: 'HOODx', name: 'Robinhood xStock', address: '0xE1385FDd5ffB10081Cd52C56584F25EFa9084015', decimals: 18 },
-    { symbol: 'MSTRx', name: 'MicroStrategy xStock', address: '0xAE2f842EF90C0d5213259Ab82639D5BBF649b08E', decimals: 18 },
-    { symbol: 'ANTx', name: 'Anthropic xStock', address: '0x909369940f22dC1c143aC78753A33f41597138B1', decimals: 18 },
+    { symbol: 'GOOGLx', name: 'Alphabet xStock', address: '0xe92f673Ca36C5E2Efd2DE7628f815f84807e803F', decimals: 18 },
+    { symbol: 'COINx', name: 'Coinbase xStock', address: '0x364f210f430eC2448Fc68A49203040F6124096F0', decimals: 18 },
     { symbol: 'AVGOx', name: 'Broadcom xStock', address: '0x38BAC69cbBd28156796e4163B2B6dcb81E336565', decimals: 18 },
     { symbol: 'GLDx', name: 'Gold xStock', address: '0x2380F2673C640fB67E2d6B55B44C62F0E0e69DA9', decimals: 18 },
     { symbol: 'MUx', name: 'Micron xStock', address: '0xf6a873BAe4Ba1B304e45dF52A4b7D176E1C6a8c4', decimals: 18 },
     { symbol: 'INTCx', name: 'Intel xStock', address: '0xf8A80D1cb9cFD70D03D655D9dF42339846F3B3C8', decimals: 18 },
-    { symbol: 'SPCXx', name: 'SpaceX xStock', address: '0x68fa48B1C2FE52b3D776E1953e0E782b5044Ce28', decimals: 18 },
     { symbol: 'AMDx', name: 'AMD xStock', address: '0x3522513E5F146a2006e2901b05f16B2821485E19', decimals: 18 }
   ];
 
@@ -525,13 +526,19 @@
     if (!r.ok) throw new Error('LI.FI HTTP ' + r.status);
     const d = await r.json();
     if (!d?.estimate?.toAmount) throw new Error('No LI.FI route');
+    const inUsd = Number(d.estimate.fromAmountUSD || 0);
+    const outUsd = Number(d.estimate.toAmountUSD || 0);
+    const impactPct = inUsd > 0 && outUsd > 0 ? ((inUsd - outUsd) / inUsd) * 100 : null;
     return {
       agg: 'lifi',
       label: 'LI.FI' + (d.toolDetails?.name ? ' · ' + d.toolDetails.name : ''),
       amountOut: BigInt(d.estimate.toAmount),
       minOut: BigInt(d.estimate.toAmountMin || d.estimate.toAmount),
       spender: d.estimate?.approvalAddress || d.transactionRequest?.to || null,
-      txRequest: d.transactionRequest || null
+      txRequest: d.transactionRequest || null,
+      inUsd,
+      outUsd,
+      impactPct
     };
   }
 
@@ -556,6 +563,9 @@
     if (!sum?.amountOut) throw new Error('No KyberSwap route');
     const out = BigInt(sum.amountOut);
     const minOut = (out * BigInt(10000 - slipBps)) / 10000n;
+    const inUsd = Number(sum.amountInUsd || 0);
+    const outUsd = Number(sum.amountOutUsd || 0);
+    const impactPct = inUsd > 0 && outUsd > 0 ? ((inUsd - outUsd) / inUsd) * 100 : null;
     return {
       agg: 'kyber',
       label: 'KyberSwap',
@@ -563,7 +573,10 @@
       minOut,
       spender: sum.routerAddress || d?.data?.routerAddress || null,
       routeSummary: sum,
-      kyberSlug: slug
+      kyberSlug: slug,
+      inUsd,
+      outUsd,
+      impactPct
     };
   }
 
@@ -640,13 +653,15 @@
     const leg = route.legs[0];
     const out = BigInt(d.amountOut);
     const minOut = (out * BigInt(10000 - slipBps)) / 10000n;
+    const impactPct = leg.priceImpactE6 !== undefined ? Number(leg.priceImpactE6) / 10000 : null;
     return {
       agg: 'metric',
       label: 'Metric · ' + (leg.pair || 'OMM Pool'),
       amountOut: out,
       minOut,
       spender: METRIC_ROUTER,
-      metricLeg: leg
+      metricLeg: leg,
+      impactPct
     };
   }
 
@@ -748,6 +763,19 @@
       document.getElementById('swapRouteName').textContent = activeQ.label;
       document.getElementById('swapMinOut').textContent = formatUnits(activeQ.minOut, swapState.tokenOut.decimals, 7) + ' ' + swapState.tokenOut.symbol;
       document.getElementById('swapSlipDisplay').textContent = isWrapUnwrapPair() ? '0% (1:1)' : (swapState.slippageBps / 100) + '%';
+      let warnEl = document.getElementById('swapImpactWarn');
+      if (!warnEl) {
+        warnEl = document.createElement('div');
+        warnEl.id = 'swapImpactWarn';
+        warnEl.className = 'swap-impact-warn';
+        dw.appendChild(warnEl);
+      }
+      if (activeQ.impactPct !== null && activeQ.impactPct >= 5) {
+        warnEl.style.display = 'block';
+        warnEl.textContent = `⚠ High price impact (-${activeQ.impactPct.toFixed(1)}%). This pool has low liquidity for this amount.`;
+      } else {
+        warnEl.style.display = 'none';
+      }
       dw.style.display = 'flex';
     } else if (dw) {
       dw.style.display = 'none';
@@ -1412,6 +1440,24 @@
           throw new Error(`No Metric route for ${hop.tokenIn.symbol} → ${hop.tokenOut.symbol}`);
         }
         const leg = route.legs[0];
+        const maxLossPct = Number(document.getElementById('metricMaxLossSelect')?.value || 2);
+        const impactPct = leg.priceImpactE6 !== undefined ? Math.abs(Number(leg.priceImpactE6)) / 10000 : 0;
+        if (impactPct > maxLossPct) {
+          hop.status = 'done';
+          hop.note = `Skipped (impact ${impactPct.toFixed(1)}% > ${maxLossPct}%)`;
+          const nextHop = metricLoop.hops[i + 1];
+          if (nextHop && nextHop.tokenIn.address.toLowerCase() === hop.tokenOut.address.toLowerCase()
+              && nextHop.tokenOut.address.toLowerCase() === hop.tokenIn.address.toLowerCase()) {
+            nextHop.status = 'done';
+            nextHop.note = 'Skipped';
+            metricLoop.currentIdx = i + 2;
+            i++;
+          } else {
+            metricLoop.currentIdx = i + 1;
+          }
+          renderMetricLoopMap();
+          continue;
+        }
         const expectedOutRaw = BigInt(qJson.amountOut);
         const minOut = (expectedOutRaw * BigInt(10000 - Math.max(50, swapState.slippageBps))) / 10000n;
 
@@ -1580,34 +1626,34 @@
     }
     const targets = pool.slice(0, Math.min(inkLoop.tokenCount, pool.length));
     const hops = [];
-    let cur = startTok;
 
-    // Sequential stock-to-stock (or start -> stock1 -> stock2 -> ... -> start) via Kyber / LI.FI
-    for (const tgt of targets) {
+    // Always route via Start Token hub (Start -> Stock -> Start) to avoid illiquid direct StockA -> StockB pools
+    targets.forEach((tgt, idx) => {
       hops.push({
-        tokenIn: cur,
+        kind: 'buy',
+        tokenIn: startTok,
         tokenOut: tgt,
         status: 'pending',
         txHash: '',
         note: ''
       });
-      cur = tgt;
-    }
-    if (wantReturn && cur.address.toLowerCase() !== startTok.address.toLowerCase()) {
-      hops.push({
-        tokenIn: cur,
-        tokenOut: startTok,
-        status: 'pending',
-        txHash: '',
-        note: ''
-      });
-    }
+      if (wantReturn || idx < targets.length - 1) {
+        hops.push({
+          kind: 'sell',
+          tokenIn: tgt,
+          tokenOut: startTok,
+          status: 'pending',
+          txHash: '',
+          note: ''
+        });
+      }
+    });
 
     inkLoop.hops = hops;
     inkLoop.currentIdx = 0;
     inkLoop.carryAmtRaw = 0n;
     const noteEl = document.getElementById('inkLoopNote');
-    if (noteEl) noteEl.textContent = `${targets.length} Ink tokenized stocks queued (${hops.length} swaps total)`;
+    if (noteEl) noteEl.textContent = `${targets.length} Ink stocks queued (${hops.length} swaps via ${startTok.symbol} hub · illiquid pools auto-skipped)`;
     renderInkLoopMap();
   }
 
@@ -1642,7 +1688,7 @@
     }).join('');
   }
 
-  async function quoteAndBuildInkHop(tokenIn, tokenOut, amountRaw, slipBps, acc) {
+  async function bestInkQuote(tokenIn, tokenOut, amountRaw, slipBps) {
     const [kyberRes, lifiRes] = await Promise.allSettled([
       fetchKyberQuote(57073, tokenIn, tokenOut, amountRaw, slipBps),
       fetchLifiQuote(57073, tokenIn, tokenOut, amountRaw, slipBps)
@@ -1651,6 +1697,11 @@
     if (kyberRes.status === 'fulfilled') candidates.push(kyberRes.value);
     if (lifiRes.status === 'fulfilled') candidates.push(lifiRes.value);
     candidates.sort((a, b) => (b.amountOut > a.amountOut ? 1 : b.amountOut < a.amountOut ? -1 : 0));
+    return candidates;
+  }
+
+  async function quoteAndBuildInkHop(tokenIn, tokenOut, amountRaw, slipBps, acc) {
+    const candidates = await bestInkQuote(tokenIn, tokenOut, amountRaw, slipBps);
     if (!candidates.length) throw new Error(`No Ink route for ${tokenIn.symbol} → ${tokenOut.symbol}`);
 
     let lastErr = null;
@@ -1663,6 +1714,22 @@
       }
     }
     throw lastErr || new Error('Failed to build Ink swap');
+  }
+
+  async function checkInkRoundTripSafe(startTok, stockTok, amountRaw, slipBps, maxLossPct) {
+    const buyCands = await bestInkQuote(startTok, stockTok, amountRaw, slipBps);
+    if (!buyCands.length) return { ok: false, reason: 'no buy route' };
+    const expectedStockOut = buyCands[0].amountOut;
+    if (expectedStockOut <= 0n) return { ok: false, reason: 'zero output' };
+
+    const sellCands = await bestInkQuote(stockTok, startTok, expectedStockOut, slipBps);
+    if (!sellCands.length) return { ok: false, reason: 'no sell route' };
+    const expectedBack = sellCands[0].amountOut;
+    const lossPct = Number(((amountRaw - expectedBack) * 10000n) / amountRaw) / 100;
+    if (!Number.isFinite(lossPct) || lossPct > maxLossPct) {
+      return { ok: false, reason: `high loss -${Math.max(0, lossPct).toFixed(1)}%` };
+    }
+    return { ok: true, lossPct };
   }
 
   async function startInkAutoLoop() {
@@ -1710,25 +1777,37 @@
         const amountRaw = desiredRaw <= liveBal ? desiredRaw : liveBal;
         if (amountRaw <= 0n) throw new Error(`Zero ${hop.tokenIn.symbol} balance for step ${i + 1}`);
 
-        hop.note = `Quote ${hop.tokenIn.symbol} → ${hop.tokenOut.symbol}...`;
+        hop.note = `Checking liquidity (${hop.tokenIn.symbol} ↔ ${hop.tokenOut.symbol})...`;
         renderInkLoopMap();
 
-        let routeResult;
-        try {
-          routeResult = await quoteAndBuildInkHop(hop.tokenIn, hop.tokenOut, amountRaw, Math.max(50, swapState.slippageBps), acc);
-        } catch (routeErr) {
-          // If intermediate stock has no route, skip it and keep carrying current tokenIn to the next hop
-          if (i < inkLoop.hops.length - 1) {
+        const slipBps = Math.max(50, swapState.slippageBps);
+        const maxLossPct = Number(document.getElementById('inkMaxLossSelect')?.value || 2);
+
+        // Mandatory pre-swap round-trip check before buying any stock
+        if (hop.kind === 'buy') {
+          const check = await checkInkRoundTripSafe(hop.tokenIn, hop.tokenOut, amountRaw, slipBps, maxLossPct);
+          if (!check.ok) {
             hop.status = 'done';
-            hop.note = 'Skipped (no route)';
-            inkLoop.hops[i + 1].tokenIn = hop.tokenIn;
-            inkLoop.carryAmtRaw = amountRaw;
-            inkLoop.currentIdx = i + 1;
+            hop.note = `Skipped (${check.reason})`;
+            const nextHop = inkLoop.hops[i + 1];
+            if (nextHop && nextHop.kind === 'sell' && nextHop.tokenIn.address.toLowerCase() === hop.tokenOut.address.toLowerCase()) {
+              nextHop.status = 'done';
+              nextHop.note = 'Skipped';
+              inkLoop.carryAmtRaw = amountRaw;
+              inkLoop.currentIdx = i + 2;
+              i++;
+            } else {
+              inkLoop.carryAmtRaw = amountRaw;
+              inkLoop.currentIdx = i + 1;
+            }
             renderInkLoopMap();
             continue;
           }
-          throw routeErr;
         }
+
+        hop.note = `Quote ${hop.tokenIn.symbol} → ${hop.tokenOut.symbol}...`;
+        renderInkLoopMap();
+        const routeResult = await quoteAndBuildInkHop(hop.tokenIn, hop.tokenOut, amountRaw, slipBps, acc);
 
         const { agg, built } = routeResult;
         hop.note = `Approve (${agg.toUpperCase()})...`;
