@@ -502,7 +502,16 @@ function updateConnectButtons() {
   }
   if (!activeAccount) closeWalletDropdown();
   syncMintButtonState(currentPieceEntry);
+  window.onMintinWalletChange?.(activeAccount, activeProvider);
 }
+
+window.mintinWallet = {
+  getAccount: () => activeAccount,
+  getProvider: () => activeProvider,
+  connect: connectWallet,
+  track: trackWalletEvent,
+  showToast
+};
 
 document.getElementById('connect-btn').addEventListener('click', (e) => {
   e.stopPropagation();
@@ -676,6 +685,11 @@ function render() {
     renderPiece(pieceMatch[1]);
     return;
   }
+  if (hash === '#/swap') {
+    updateNavActive('#/swap');
+    renderSwapView();
+    return;
+  }
   const sectionId = SECTION_ROUTES[hash];
   if (sectionId) {
     updateNavActive(ROUTE_BY_SECTION[sectionId] || '');
@@ -719,12 +733,27 @@ function render() {
   }
 }
 
+function renderSwapView() {
+  currentPieceEntry = null;
+  lastCatalogScrollY = null;
+  lastInspectedContractId = null;
+  document.getElementById('view-catalog').style.display = 'none';
+  document.getElementById('view-page').style.display = 'none';
+  document.getElementById('view-piece').style.display = 'none';
+  const swapView = document.getElementById('view-swap');
+  if (swapView) swapView.style.display = '';
+  window.scrollTo({ top: 0, behavior: 'instant' });
+  window.onMintinSwapRouteEnter?.();
+}
+
 function renderPage(sectionId) {
   currentPieceEntry = null;
   lastCatalogScrollY = null;
   lastInspectedContractId = null;
   document.getElementById('view-catalog').style.display = 'none';
   document.getElementById('view-piece').style.display = 'none';
+  const swapView = document.getElementById('view-swap');
+  if (swapView) swapView.style.display = 'none';
   const pageView = document.getElementById('view-page');
   pageView.style.display = '';
 
@@ -880,6 +909,8 @@ function renderCatalog() {
   document.getElementById('view-catalog').style.display = '';
   document.getElementById('view-page').style.display = 'none';
   document.getElementById('view-piece').style.display = 'none';
+  const swapView = document.getElementById('view-swap');
+  if (swapView) swapView.style.display = 'none';
 
   const now = Date.now();
   const visibleAll = SITE_DATA.entries.filter((e) => isEntryVisible(e, now));
@@ -970,6 +1001,8 @@ function renderPiece(contractId) {
   document.getElementById('view-catalog').style.display = 'none';
   document.getElementById('view-page').style.display = 'none';
   document.getElementById('view-piece').style.display = '';
+  const swapView = document.getElementById('view-swap');
+  if (swapView) swapView.style.display = 'none';
   window.scrollTo({ top: 0, behavior: 'instant' });
 
   const index = SITE_DATA.entries.indexOf(entry);

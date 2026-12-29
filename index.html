@@ -32,6 +32,7 @@
 
       <nav class="main-nav" aria-label="Primary navigation">
         <a href="#/" class="nav-link" data-route="#/">Catalog</a>
+        <a href="#/swap" class="nav-link" data-route="#/swap">Swap <span class="nav-pill-free">0% Fee</span></a>
         <a href="#/how-to-mint" class="nav-link" data-route="#/how-to-mint">How to Mint</a>
         <a href="#/security" class="nav-link" data-route="#/security">Security</a>
         <a href="#/contracts" class="nav-link" data-route="#/contracts">Contracts</a>
@@ -69,7 +70,7 @@
 
       <div class="hero-cta">
         <a href="#catalog" class="btn-primary" data-scroll="catalog">Explore Collections</a>
-        <a href="#/how-to-mint" class="btn-secondary">How Minting Works</a>
+        <a href="#/swap" class="btn-secondary">Swap &amp; Stock Auto-Loop</a>
       </div>
 
       <div class="trust-metrics" aria-label="Platform highlights">
@@ -124,6 +125,239 @@
       </div>
     </section>
 
+  </main>
+
+  <!-- ===== Swap & Auto-Loop View ===== -->
+  <main id="view-swap" class="view" style="display:none">
+    <section id="swapSection" class="section wrap" aria-label="Non-custodial Swap & Stock Auto-Loop">
+      <div class="swap-card">
+        <div class="swap-head">
+          <div class="swap-title-wrap">
+            <span class="swap-title-icon" aria-hidden="true">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m16 3 4 4-4 4"/><path d="M20 7H4"/><path d="m8 21-4-4 4-4"/><path d="M4 17h16"/></svg>
+            </span>
+            <span class="swap-title">Swap on</span>
+            <select id="swapChainSelect" class="swap-chain-select" aria-label="Select swap network">
+              <option value="8453">Base</option>
+              <option value="57073">Ink</option>
+              <option value="1">Ethereum</option>
+              <option value="56">BNB Chain</option>
+              <option value="4663">Robinhood</option>
+            </select>
+            <span class="swap-zero-badge">0% Fee</span>
+          </div>
+          <div class="swap-slippage" aria-label="Slippage tolerance">
+            <button type="button" class="slip-btn" data-bps="10">0.1%</button>
+            <button type="button" class="slip-btn active" data-bps="50">0.5%</button>
+            <button type="button" class="slip-btn" data-bps="100">1%</button>
+          </div>
+        </div>
+
+        <div class="swap-mode-tabs" role="tablist" aria-label="Swap mode">
+          <button type="button" class="swap-mode-tab active" id="modeManualBtn" data-mode="manual">Manual Swap</button>
+          <button type="button" class="swap-mode-tab" id="modeLoopBtn" data-mode="metric-loop">Metric Auto-Loop <span class="loop-pill-new">STOCKS</span></button>
+          <button type="button" class="swap-mode-tab" id="modeInkLoopBtn" data-mode="ink-loop">Ink Auto-Loop <span class="loop-pill-new">STOCKS</span></button>
+        </div>
+
+        <!-- Panel 1: Manual Swap -->
+        <div id="swapManualPanel">
+          <div class="swap-providers" role="group" aria-label="Aggregator selection">
+            <button type="button" class="prov-btn active" data-prov="best">Best</button>
+            <button type="button" class="prov-btn" data-prov="metric">Metric</button>
+            <button type="button" class="prov-btn" data-prov="velora">Velora</button>
+            <button type="button" class="prov-btn" data-prov="sushi">Sushi</button>
+            <button type="button" class="prov-btn" data-prov="kyber">Kyber</button>
+            <button type="button" class="prov-btn" data-prov="lifi">LI.FI</button>
+          </div>
+
+          <div class="swap-box">
+            <div class="swap-box-top">
+              <span>You pay</span>
+              <span class="swap-bal-wrap">
+                <span id="swapFromBal">Bal: —</span>
+                <button type="button" class="swap-pct-btn" id="swapPct50Btn">50%</button>
+                <button type="button" class="swap-pct-btn" id="swapPctMaxBtn">MAX</button>
+              </span>
+            </div>
+            <div class="swap-box-main">
+              <input type="text" inputmode="decimal" id="swapAmountIn" class="swap-amount-input" placeholder="0.0" autocomplete="off" />
+              <button type="button" id="swapTokenInBtn" class="swap-token-btn" aria-label="Select input token"></button>
+            </div>
+          </div>
+
+          <div class="swap-flip-wrap">
+            <button type="button" class="swap-flip-btn" id="swapFlipBtn" title="Flip tokens" aria-label="Flip tokens">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m7 16 4 4 4-4"/><path d="M11 20V4"/><path d="m17 8-4-4-4 4"/></svg>
+            </button>
+          </div>
+
+          <div class="swap-box">
+            <div class="swap-box-top">
+              <span>You receive (est.)</span>
+              <span class="swap-bal-wrap" id="swapToBal">Bal: —</span>
+            </div>
+            <div class="swap-box-main">
+              <input type="text" id="swapAmountOut" class="swap-amount-input" placeholder="0.0" readonly aria-label="Estimated output amount" />
+              <button type="button" id="swapTokenOutBtn" class="swap-token-btn" aria-label="Select output token"></button>
+            </div>
+          </div>
+
+          <div class="swap-quotes" id="swapQuotesWrap" style="display:none;"></div>
+
+          <div class="swap-details" id="swapDetailsWrap" style="display:none;">
+            <div class="swap-detail-row"><span>Active route</span><strong id="swapRouteName">—</strong></div>
+            <div class="swap-detail-row"><span>Min. received</span><strong id="swapMinOut">—</strong></div>
+            <div class="swap-detail-row"><span>Slippage</span><strong id="swapSlipDisplay">0.5%</strong></div>
+            <div class="swap-detail-row"><span>Platform fee</span><strong style="color:#6ee7b7">0% (Free)</strong></div>
+          </div>
+
+          <button type="button" class="swap-cta" id="swapActionBtn">Connect Wallet to Swap</button>
+          <div class="swap-status" id="swapStatus"></div>
+        </div>
+
+        <!-- Panel 2: Metric Auto-Loop (All Metric Networks · Stock Market Only) -->
+        <div id="metricLoopPanel" style="display:none;">
+          <div class="loop-net-bar">
+            <span class="loop-net-label">Metric Network (Stock Markets)</span>
+            <div class="loop-net-pills" id="metricLoopNetPills">
+              <button type="button" class="loop-net-btn active" data-chain="8453">Base</button>
+              <button type="button" class="loop-net-btn" data-chain="1">Ethereum</button>
+              <button type="button" class="loop-net-btn" data-chain="56">BNB Chain</button>
+              <button type="button" class="loop-net-btn" data-chain="4663">Robinhood</button>
+            </div>
+          </div>
+
+          <div class="loop-row">
+            <label class="loop-field">
+              <span>Start Token <span id="loopStartBal" class="loop-bal-tag"></span></span>
+              <select id="loopStartToken" class="loop-select"></select>
+            </label>
+            <label class="loop-field">
+              <span class="loop-amt-head"><span>Amount</span><span class="loop-amt-btns"><button type="button" class="swap-pct-btn" id="loopPct50Btn">50%</button><button type="button" class="swap-pct-btn" id="loopPctMaxBtn">MAX</button></span></span>
+              <input type="text" inputmode="decimal" id="loopAmountIn" class="loop-input" value="1" placeholder="1.0" autocomplete="off" />
+            </label>
+          </div>
+
+          <div class="loop-field">
+            <span>Number of Stock tokens in loop</span>
+            <div class="loop-count-pills" id="loopCountPills">
+              <button type="button" class="loop-count-btn" data-cnt="3">3</button>
+              <button type="button" class="loop-count-btn active" data-cnt="5">5</button>
+              <button type="button" class="loop-count-btn" data-cnt="8">8</button>
+              <button type="button" class="loop-count-btn" data-cnt="10">10</button>
+              <button type="button" class="loop-count-btn" data-cnt="99">All</button>
+            </div>
+          </div>
+
+          <label class="loop-check">
+            <input type="checkbox" id="loopStocksOnly" checked />
+            <span>Stock market tokens only (equities &amp; ETFs)</span>
+          </label>
+          <label class="loop-check" style="margin-top:-4px;">
+            <input type="checkbox" id="loopReturnStart" checked />
+            <span>Return to starting token at the end (full round-trip)</span>
+          </label>
+          <label class="loop-check" style="margin-top:-4px;">
+            <input type="checkbox" id="loopSkipLowLiq" checked />
+            <span>Skip low-liquidity pools (&lt; $100K/24h) for amounts ≥ $10</span>
+          </label>
+          <div id="loopLiquidityNote" class="loop-note"></div>
+
+          <div class="loop-progress-wrap">
+            <div class="loop-progress-meta">
+              <span id="loopProgressLabel">Loading Metric stock pools...</span>
+              <span id="loopProgressPct">0%</span>
+            </div>
+            <div class="loop-progress-bar"><div class="loop-progress-fill" id="loopProgressFill"></div></div>
+          </div>
+
+          <div class="loop-map" id="loopMap"></div>
+
+          <div class="loop-btn-row">
+            <button type="button" class="swap-cta" id="loopStartBtn" style="margin-top:0;">Start Metric Auto-Loop</button>
+            <button type="button" class="loop-btn-stop" id="loopStopBtn" style="display:none;">Stop</button>
+          </div>
+          <div class="swap-status" id="loopStatus"></div>
+        </div>
+
+        <!-- Panel 3: Ink Chain Auto-Loop (Stocks Only) -->
+        <div id="inkLoopPanel" style="display:none;">
+          <div class="loop-net-bar">
+            <span class="loop-net-label">Ink Mainnet (57073) · Tokenized Stocks Only</span>
+            <span class="ink-stocks-badge">xStocks via Kyber &amp; LI.FI</span>
+          </div>
+
+          <div class="loop-row">
+            <label class="loop-field">
+              <span>Start Token <span id="inkLoopStartBal" class="loop-bal-tag"></span></span>
+              <select id="inkLoopStartToken" class="loop-select"></select>
+            </label>
+            <label class="loop-field">
+              <span class="loop-amt-head"><span>Amount</span><span class="loop-amt-btns"><button type="button" class="swap-pct-btn" id="inkLoopPct50Btn">50%</button><button type="button" class="swap-pct-btn" id="inkLoopPctMaxBtn">MAX</button></span></span>
+              <input type="text" inputmode="decimal" id="inkLoopAmountIn" class="loop-input" value="1" placeholder="1.0" autocomplete="off" />
+            </label>
+          </div>
+
+          <div class="loop-field">
+            <span>Number of Ink Stock tokens in loop</span>
+            <div class="loop-count-pills" id="inkLoopCountPills">
+              <button type="button" class="loop-count-btn" data-cnt="3">3</button>
+              <button type="button" class="loop-count-btn active" data-cnt="5">5</button>
+              <button type="button" class="loop-count-btn" data-cnt="8">8</button>
+              <button type="button" class="loop-count-btn" data-cnt="10">10</button>
+              <button type="button" class="loop-count-btn" data-cnt="99">All</button>
+            </div>
+          </div>
+
+          <label class="loop-check">
+            <input type="checkbox" id="inkLoopReturnStart" checked />
+            <span>Return to starting token at the end (full round-trip)</span>
+          </label>
+          <label class="loop-check" style="margin-top:-4px;">
+            <input type="checkbox" id="inkLoopShuffle" />
+            <span>Randomize stock order on each build</span>
+          </label>
+          <div id="inkLoopNote" class="loop-note"></div>
+
+          <div class="loop-progress-wrap">
+            <div class="loop-progress-meta">
+              <span id="inkLoopProgressLabel">Loading Ink xStocks...</span>
+              <span id="inkLoopProgressPct">0%</span>
+            </div>
+            <div class="loop-progress-bar"><div class="loop-progress-fill" id="inkLoopProgressFill"></div></div>
+          </div>
+
+          <div class="loop-map" id="inkLoopMap"></div>
+
+          <div class="loop-btn-row">
+            <button type="button" class="swap-cta" id="inkLoopStartBtn" style="margin-top:0;">Start Ink Stock Auto-Loop</button>
+            <button type="button" class="loop-btn-stop" id="inkLoopStopBtn" style="display:none;">Stop</button>
+          </div>
+          <div class="swap-status" id="inkLoopStatus"></div>
+        </div>
+
+        <div class="swap-footnote">Non-custodial aggregation via <strong>Metric</strong>, <strong>Velora (ParaSwap)</strong>, <strong>Sushi</strong>, <strong>KyberSwap</strong> &amp; <strong>LI.FI</strong> (Aero · Uniswap · PancakeSwap · Lunarbase · WOOFi · DODO) · 0% Platform Fee</div>
+      </div>
+    </section>
+
+    <!-- Token Picker Modal -->
+    <div id="tokenPickerOverlay" role="dialog" aria-modal="true" aria-label="Select a token">
+      <div id="tokenPickerModal">
+        <div class="tp-head">
+          <h3>Select a token</h3>
+          <button type="button" class="tp-close" id="tpCloseBtn" aria-label="Close">×</button>
+        </div>
+        <div class="tp-search-wrap">
+          <input type="search" id="tpSearchInput" placeholder="Search symbol, name, or paste 0x address..." autocomplete="off" />
+        </div>
+        <div class="tp-chips" id="tpChips"></div>
+        <div class="tp-meta">
+          <span id="tpCountLabel">Loading tokens...</span>
+          <span>Balance</span>
+        </div>
+        <div id="tpList"></div>
+      </div>
+    </div>
   </main>
 
   <!-- ===== Dedicated Info / Registry Pages ===== -->
@@ -387,6 +621,7 @@
       <div class="footer-col">
         <h4>Explore</h4>
         <a href="#/">Catalog</a>
+        <a href="#/swap">Swap &amp; Auto-Loop</a>
         <a href="#/how-to-mint">How to Mint</a>
         <a href="#/contracts">Verified Contracts</a>
       </div>
@@ -416,5 +651,6 @@
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
   <script src="app.js"></script>
+  <script src="swap.js"></script>
 </body>
 </html>
